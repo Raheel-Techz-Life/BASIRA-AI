@@ -1,0 +1,602 @@
+[
+  {
+    "features": {
+      "intensity_mean": 0.1533408761024475,
+      "intensity_std": 0.17014604806900024,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.10000000149011612,
+      "intensity_p90": 0.34736841917037964,
+      "glcm_contrast": 369.7124753937008,
+      "glcm_homogeneity": 0.5097491713647981,
+      "glcm_energy": 0.23085367369741214,
+      "glcm_correlation": 0.9014863724884833,
+      "foreground_area_fraction": 0.42181396484375,
+      "centroid_offset_x": -0.008904509115902182,
+      "centroid_offset_y": 0.012697149471856406
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.7,
+      "meningioma": 0.01,
+      "notumor": 0.285,
+      "pituitary": 0.005
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.28750383853912354,
+      "intensity_std": 0.2632221579551697,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.3333333432674408,
+      "intensity_p90": 0.6262745320796995,
+      "glcm_contrast": 751.3169291338584,
+      "glcm_homogeneity": 0.3740032848736725,
+      "glcm_energy": 0.2650910799768263,
+      "glcm_correlation": 0.9164857490644995,
+      "foreground_area_fraction": 0.55224609375,
+      "centroid_offset_x": -0.01171270584659595,
+      "centroid_offset_y": 0.005392248286914203
+    },
+    "true_label": "meningioma",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.145,
+      "notumor": 0.84,
+      "pituitary": 0.015
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.21799281239509583,
+      "intensity_std": 0.2227308303117752,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.16129031777381897,
+      "intensity_p90": 0.539170503616333,
+      "glcm_contrast": 302.56262303149606,
+      "glcm_homogeneity": 0.37613339923090916,
+      "glcm_energy": 0.1638666779446372,
+      "glcm_correlation": 0.9529948523394353,
+      "foreground_area_fraction": 0.4376220703125,
+      "centroid_offset_x": -0.003207810320781046,
+      "centroid_offset_y": 0.05626089609483964
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "meningioma",
+    "python_class_probabilities": {
+      "glioma": 0.115,
+      "meningioma": 0.79,
+      "notumor": 0.015,
+      "pituitary": 0.08
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.15076802670955658,
+      "intensity_std": 0.17130793631076813,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.02222222276031971,
+      "intensity_p90": 0.3444444537162781,
+      "glcm_contrast": 240.41117125984255,
+      "glcm_homogeneity": 0.5974602115990251,
+      "glcm_energy": 0.3318192008440507,
+      "glcm_correlation": 0.9367926029374335,
+      "foreground_area_fraction": 0.42742919921875,
+      "centroid_offset_x": 0.0002632800228473675,
+      "centroid_offset_y": 0.0013565614736541498
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.985,
+      "meningioma": 0.01,
+      "notumor": 0.005,
+      "pituitary": 0.0
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.11706988513469696,
+      "intensity_std": 0.16634748876094818,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.015625,
+      "intensity_p90": 0.3489583432674408,
+      "glcm_contrast": 207.69020669291336,
+      "glcm_homogeneity": 0.6143509232490482,
+      "glcm_energy": 0.30211052119082227,
+      "glcm_correlation": 0.9424201589898493,
+      "foreground_area_fraction": 0.3065185546875,
+      "centroid_offset_x": -0.013902889784946248,
+      "centroid_offset_y": 0.08806408054559933
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.665,
+      "meningioma": 0.32,
+      "notumor": 0.0,
+      "pituitary": 0.015
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.26394182443618774,
+      "intensity_std": 0.20202195644378662,
+      "intensity_p10": 0.02985074557363987,
+      "intensity_p50": 0.28358209133148193,
+      "intensity_p90": 0.5124378204345703,
+      "glcm_contrast": 482.0722810039372,
+      "glcm_homogeneity": 0.2728786431514927,
+      "glcm_energy": 0.07140694666067272,
+      "glcm_correlation": 0.9088881818989527,
+      "foreground_area_fraction": 0.54437255859375,
+      "centroid_offset_x": -0.0023694150128938385,
+      "centroid_offset_y": -0.02207453890570693
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.025,
+      "notumor": 0.0,
+      "pituitary": 0.975
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.20377177000045776,
+      "intensity_std": 0.16691690683364868,
+      "intensity_p10": 0.028409091755747795,
+      "intensity_p50": 0.20454545319080353,
+      "intensity_p90": 0.40340909361839294,
+      "glcm_contrast": 310.4402066929134,
+      "glcm_homogeneity": 0.3325363979720795,
+      "glcm_energy": 0.10917815757825183,
+      "glcm_correlation": 0.9140503198614192,
+      "foreground_area_fraction": 0.51519775390625,
+      "centroid_offset_x": 0.0030376288354460046,
+      "centroid_offset_y": 0.016457987797654283
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.145,
+      "meningioma": 0.315,
+      "notumor": 0.075,
+      "pituitary": 0.465
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.20105111598968506,
+      "intensity_std": 0.1842464655637741,
+      "intensity_p10": 0.016129031777381897,
+      "intensity_p50": 0.20430107414722443,
+      "intensity_p90": 0.4354838728904724,
+      "glcm_contrast": 345.5234990157481,
+      "glcm_homogeneity": 0.39414496203246185,
+      "glcm_energy": 0.13163808807438485,
+      "glcm_correlation": 0.9215826840151081,
+      "foreground_area_fraction": 0.509033203125,
+      "centroid_offset_x": -0.007614845623501176,
+      "centroid_offset_y": 0.012955260791366885
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.11,
+      "meningioma": 0.145,
+      "notumor": 0.01,
+      "pituitary": 0.735
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.21988901495933533,
+      "intensity_std": 0.17455868422985077,
+      "intensity_p10": 0.014925372786819935,
+      "intensity_p50": 0.23880596458911896,
+      "intensity_p90": 0.41791045665740967,
+      "glcm_contrast": 393.9509104330709,
+      "glcm_homogeneity": 0.3409409833306776,
+      "glcm_energy": 0.09550610616144754,
+      "glcm_correlation": 0.9000920814046035,
+      "foreground_area_fraction": 0.5771484375,
+      "centroid_offset_x": -0.03244137320219964,
+      "centroid_offset_y": 0.03002227421742809
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.655,
+      "meningioma": 0.11,
+      "notumor": 0.02,
+      "pituitary": 0.215
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.2120489478111267,
+      "intensity_std": 0.18563291430473328,
+      "intensity_p10": 0.013698630034923553,
+      "intensity_p50": 0.21004566550254822,
+      "intensity_p90": 0.44748857617378235,
+      "glcm_contrast": 329.37007874015745,
+      "glcm_homogeneity": 0.3196912745374901,
+      "glcm_energy": 0.07648468450275389,
+      "glcm_correlation": 0.9264670970318966,
+      "foreground_area_fraction": 0.498291015625,
+      "centroid_offset_x": -0.03071889545565898,
+      "centroid_offset_y": -0.015204901090151879
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.58,
+      "meningioma": 0.21,
+      "notumor": 0.005,
+      "pituitary": 0.205
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.28033673763275146,
+      "intensity_std": 0.21618284285068512,
+      "intensity_p10": 0.02448979578912258,
+      "intensity_p50": 0.27346938848495483,
+      "intensity_p90": 0.5918367505073547,
+      "glcm_contrast": 410.748031496063,
+      "glcm_homogeneity": 0.2694390854118534,
+      "glcm_energy": 0.10519890788196395,
+      "glcm_correlation": 0.9321287970939958,
+      "foreground_area_fraction": 0.48870849609375,
+      "centroid_offset_x": -0.01850041370051203,
+      "centroid_offset_y": 0.0552056013488198
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.015,
+      "notumor": 0.94,
+      "pituitary": 0.045
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.11922958493232727,
+      "intensity_std": 0.18935726583003998,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.009433962404727936,
+      "intensity_p90": 0.35849055647850037,
+      "glcm_contrast": 265.66658464566933,
+      "glcm_homogeneity": 0.6978292388821791,
+      "glcm_energy": 0.396690090449486,
+      "glcm_correlation": 0.9430347532521753,
+      "foreground_area_fraction": 0.28680419921875,
+      "centroid_offset_x": 0.0008512449457331872,
+      "centroid_offset_y": 0.0046535832091934015
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.95,
+      "meningioma": 0.02,
+      "notumor": 0.03,
+      "pituitary": 0.0
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.2858022451400757,
+      "intensity_std": 0.18173421919345856,
+      "intensity_p10": 0.0044247787445783615,
+      "intensity_p50": 0.3451327383518219,
+      "intensity_p90": 0.48230087757110596,
+      "glcm_contrast": 164.1403789370079,
+      "glcm_homogeneity": 0.30831069034058517,
+      "glcm_energy": 0.08778568823083824,
+      "glcm_correlation": 0.9612023278792383,
+      "foreground_area_fraction": 0.56024169921875,
+      "centroid_offset_x": 0.0007285652031812084,
+      "centroid_offset_y": 0.03497538539056544
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.035,
+      "meningioma": 0.05,
+      "notumor": 0.875,
+      "pituitary": 0.04
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.2341940701007843,
+      "intensity_std": 0.2826025187969208,
+      "intensity_p10": 0.003937007859349251,
+      "intensity_p50": 0.04724409431219101,
+      "intensity_p90": 0.6614173054695129,
+      "glcm_contrast": 1572.9940944881887,
+      "glcm_homogeneity": 0.46936701974066175,
+      "glcm_energy": 0.4368380232525712,
+      "glcm_correlation": 0.8477576765218229,
+      "foreground_area_fraction": 0.370361328125,
+      "centroid_offset_x": 0.007036142468688222,
+      "centroid_offset_y": 0.045471633981542525
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.0,
+      "notumor": 0.995,
+      "pituitary": 0.005
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.16457599401474,
+      "intensity_std": 0.21849091351032257,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.020408162847161293,
+      "intensity_p90": 0.4591836631298065,
+      "glcm_contrast": 374.511687992126,
+      "glcm_homogeneity": 0.574666233597339,
+      "glcm_energy": 0.2901338492351421,
+      "glcm_correlation": 0.9396795363027163,
+      "foreground_area_fraction": 0.34716796875,
+      "centroid_offset_x": 0.00911458333333337,
+      "centroid_offset_y": 0.007644932313642716
+    },
+    "true_label": "meningioma",
+    "python_predicted_label": "meningioma",
+    "python_class_probabilities": {
+      "glioma": 0.12,
+      "meningioma": 0.87,
+      "notumor": 0.01,
+      "pituitary": 0.0
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.39463144540786743,
+      "intensity_std": 0.23473404347896576,
+      "intensity_p10": 0.10236220806837082,
+      "intensity_p50": 0.4173228442668915,
+      "intensity_p90": 0.7007874250411987,
+      "glcm_contrast": 2241.8932701771655,
+      "glcm_homogeneity": 0.07181652967664304,
+      "glcm_energy": 0.01458954614996839,
+      "glcm_correlation": 0.6838022812165993,
+      "foreground_area_fraction": 0.55419921875,
+      "centroid_offset_x": -0.008744321310572678,
+      "centroid_offset_y": 0.011768653634361192
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.005,
+      "notumor": 0.97,
+      "pituitary": 0.025
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.22500786185264587,
+      "intensity_std": 0.1517440378665924,
+      "intensity_p10": 0.017777778208255768,
+      "intensity_p50": 0.23999999463558197,
+      "intensity_p90": 0.3866666555404663,
+      "glcm_contrast": 389.84959399606305,
+      "glcm_homogeneity": 0.24542069512457845,
+      "glcm_energy": 0.040325156446948354,
+      "glcm_correlation": 0.8688352274863745,
+      "foreground_area_fraction": 0.57330322265625,
+      "centroid_offset_x": -0.03225390583413179,
+      "centroid_offset_y": -0.03331603321622484
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.025,
+      "meningioma": 0.04,
+      "notumor": 0.025,
+      "pituitary": 0.91
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.13727372884750366,
+      "intensity_std": 0.17116612195968628,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.01092896144837141,
+      "intensity_p90": 0.3442623019218445,
+      "glcm_contrast": 222.16744586614172,
+      "glcm_homogeneity": 0.5784740771495753,
+      "glcm_energy": 0.338820257623808,
+      "glcm_correlation": 0.9415198585641601,
+      "foreground_area_fraction": 0.4058837890625,
+      "centroid_offset_x": -0.007307330827067693,
+      "centroid_offset_y": 0.00326362781954892
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.98,
+      "meningioma": 0.015,
+      "notumor": 0.0,
+      "pituitary": 0.005
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.24743875861167908,
+      "intensity_std": 0.25641685724258423,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.125,
+      "intensity_p90": 0.6397058963775635,
+      "glcm_contrast": 336.8991141732283,
+      "glcm_homogeneity": 0.4271770728068708,
+      "glcm_energy": 0.25906930219115226,
+      "glcm_correlation": 0.960486580985361,
+      "foreground_area_fraction": 0.33624267578125,
+      "centroid_offset_x": -0.011682587583953519,
+      "centroid_offset_y": 0.041114539843891795
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.02,
+      "meningioma": 0.15,
+      "notumor": 0.805,
+      "pituitary": 0.025
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.20342865586280823,
+      "intensity_std": 0.18311606347560883,
+      "intensity_p10": 0.015075377188622952,
+      "intensity_p50": 0.20603014528751373,
+      "intensity_p90": 0.42211055755615234,
+      "glcm_contrast": 489.3073941929134,
+      "glcm_homogeneity": 0.36809194915207066,
+      "glcm_energy": 0.11007163222993842,
+      "glcm_correlation": 0.8876842818514922,
+      "foreground_area_fraction": 0.50360107421875,
+      "centroid_offset_x": 0.019757074900012106,
+      "centroid_offset_y": 0.031606964307356655
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "glioma",
+    "python_class_probabilities": {
+      "glioma": 0.7,
+      "meningioma": 0.095,
+      "notumor": 0.12,
+      "pituitary": 0.085
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.24289751052856445,
+      "intensity_std": 0.18880094587802887,
+      "intensity_p10": 0.013274336233735085,
+      "intensity_p50": 0.28761062026023865,
+      "intensity_p90": 0.48230087757110596,
+      "glcm_contrast": 217.58409202755905,
+      "glcm_homogeneity": 0.30705246889348986,
+      "glcm_energy": 0.08297138192591316,
+      "glcm_correlation": 0.9528650120795223,
+      "foreground_area_fraction": 0.5523681640625,
+      "centroid_offset_x": -0.01824758287292816,
+      "centroid_offset_y": 0.015119993093922646
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.005,
+      "meningioma": 0.005,
+      "notumor": 0.985,
+      "pituitary": 0.005
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.15406325459480286,
+      "intensity_std": 0.20865073800086975,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.019138755276799202,
+      "intensity_p90": 0.46889951825141907,
+      "glcm_contrast": 234.79650590551182,
+      "glcm_homogeneity": 0.5991025305749403,
+      "glcm_energy": 0.30471245055075136,
+      "glcm_correlation": 0.9585469320320611,
+      "foreground_area_fraction": 0.3182373046875,
+      "centroid_offset_x": 0.008035757096279239,
+      "centroid_offset_y": 0.0038343282508630505
+    },
+    "true_label": "glioma",
+    "python_predicted_label": "meningioma",
+    "python_class_probabilities": {
+      "glioma": 0.195,
+      "meningioma": 0.795,
+      "notumor": 0.0,
+      "pituitary": 0.01
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.22389498353004456,
+      "intensity_std": 0.24495989084243774,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.08661417663097382,
+      "intensity_p90": 0.5354330539703369,
+      "glcm_contrast": 1066.2953986220473,
+      "glcm_homogeneity": 0.3303875228605891,
+      "glcm_energy": 0.19662374589858023,
+      "glcm_correlation": 0.8624621908105691,
+      "foreground_area_fraction": 0.4263916015625,
+      "centroid_offset_x": -0.004722614872602338,
+      "centroid_offset_y": -0.0016170734325794411
+    },
+    "true_label": "notumor",
+    "python_predicted_label": "notumor",
+    "python_class_probabilities": {
+      "glioma": 0.0,
+      "meningioma": 0.015,
+      "notumor": 0.985,
+      "pituitary": 0.0
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.23716598749160767,
+      "intensity_std": 0.17499199509620667,
+      "intensity_p10": 0.02678571455180645,
+      "intensity_p50": 0.2633928656578064,
+      "intensity_p90": 0.4285714328289032,
+      "glcm_contrast": 348.1003937007875,
+      "glcm_homogeneity": 0.28885810383919813,
+      "glcm_energy": 0.0733351186383997,
+      "glcm_correlation": 0.9123496960197507,
+      "foreground_area_fraction": 0.58489990234375,
+      "centroid_offset_x": -0.0030172245121569685,
+      "centroid_offset_y": -0.009788655692371917
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.005,
+      "meningioma": 0.01,
+      "notumor": 0.005,
+      "pituitary": 0.98
+    }
+  },
+  {
+    "features": {
+      "intensity_mean": 0.21366587281227112,
+      "intensity_std": 0.21765407919883728,
+      "intensity_p10": 0.0,
+      "intensity_p50": 0.18552036583423615,
+      "intensity_p90": 0.46606335043907166,
+      "glcm_contrast": 341.90083661417333,
+      "glcm_homogeneity": 0.4640179955445152,
+      "glcm_energy": 0.2529695517501593,
+      "glcm_correlation": 0.9443214360336133,
+      "foreground_area_fraction": 0.48388671875,
+      "centroid_offset_x": -0.007351318113017147,
+      "centroid_offset_y": -0.005543051526236131
+    },
+    "true_label": "pituitary",
+    "python_predicted_label": "pituitary",
+    "python_class_probabilities": {
+      "glioma": 0.065,
+      "meningioma": 0.055,
+      "notumor": 0.015,
+      "pituitary": 0.865
+    }
+  }
+]

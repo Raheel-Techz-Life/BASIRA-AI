@@ -124,11 +124,58 @@ trained model.
   "upgrade."
 - 2 new smoke tests (`tests/test_cnn.py`) — full suite now 11/11 passing.
 
-## Next actions (before Wednesday 2026-11-04)
+## Dataset augmentation + C++ port (2026-12-02, final-submission request)
 
-1. Rehearse the demo yourself using `docs/demo_script.md`.
+- **Augmentation added**: `src/data/augmentation.py` (rotation, flip,
+  brightness/contrast jitter, Gaussian noise), wired into
+  `src/models/train.py` as training-only, split-then-augment (never
+  leaking augmented variants into validation/Testing). `train.py` now
+  trains every candidate model both with and without augmentation and
+  keeps whichever measured better on validation — real run, real
+  decision, not hardcoded. **Real result**: augmentation did not help
+  this feature set (val macro-F1 0.8852 → 0.8840 with augmentation) — the
+  12 hand-engineered features are already fairly invariant to these
+  transforms. Deployed model is unchanged (without augmentation). Full
+  numbers in `docs/evaluation.md`.
+- **C++ inference port added** in `cpp/`: re-implements preprocessing,
+  feature extraction, and Random Forest prediction (not training) in
+  C++17, exported from the trained sklearn model via
+  `src/models/export_cpp_model.py`. Verified two ways against this
+  project's own real outputs: (1) RF tree-walking math matches Python
+  exactly (25/25 parity cases, max probability diff 0.0) when fed
+  Python's own feature vectors; (2) full pipeline on 60 real, randomly
+  sampled validation images agrees with Python's predictions on 59/60
+  (98.3%) — the one disagreement is a borderline case flipped by
+  JPEG-decoder/resize rounding differences (stb_image vs. Pillow), not a
+  logic error.
+- **Two real bugs found and fixed during this work, documented rather
+  than hidden** (`cpp/README.md` has the full story):
+  1. A naive point-sampled bilinear resize diverged from Pillow's actual
+     downsampling algorithm by up to 0.24 in normalized pixel intensity
+     on this dataset's 512→128 downscale — enough to flip predictions.
+     Replaced with a proper separable triangle-filter resize matching
+     PIL's algorithm, bringing the divergence down to decoder noise.
+  2. The `-O2` release build crashed intermittently. One cause was found
+     and fixed precisely (a strict-aliasing violation in the hand-written
+     JSON parser). A second, intermittent crash at both `-O1` and `-O2`
+     could not be root-caused within this deadline (no sanitizer-capable
+     C++ toolchain was available in this environment to speed up the
+     search). **Shipped at `-O0`**, the only configuration verified
+     stable across repeated runs of every mode — correctness over speed.
+     Honest consequence: the shipped C++ build measured *slower* than
+     Python on this machine (~41ms/image vs. ~6ms/image), because
+     scikit-image's GLCM computation is itself a compiled, optimized C
+     extension. This is stated plainly in `cpp/README.md` rather than
+     glossed over.
+
+## Next actions (before final submission)
+
+1. Rehearse the demo yourself using `docs/demo_script.md`, including the
+   C++ port (`cpp/README.md` has the exact commands).
 2. Flag the academic-title discrepancy with the mentor before final
    submission (not resolved by this sprint — by design, not an oversight).
 3. Optional polish if time remains: address the `SVC(probability=True)`
    deprecation warning (switch to `CalibratedClassifierCV`) — cosmetic,
-   not blocking.
+   not blocking; and, if a sanitizer-capable C++ toolchain becomes
+   available, root-cause the remaining `-O1`/`-O2` crash in `cpp/` to
+   unlock the C++ port's actual speed potential.

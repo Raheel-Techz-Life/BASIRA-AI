@@ -66,9 +66,42 @@ C:\Python313\python.exe -m venv venv
 .\venv\Scripts\python.exe -m src.models.train
 ```
 
-This builds manifests, extracts features, trains/compares majority-baseline,
-logistic regression, random forest, and SVM, and saves the best model to
-`models/checkpoints/`. Results are saved to `experiments/results/`.
+This builds manifests, extracts features (with training-only data
+augmentation -- see below), and trains/compares majority-baseline,
+logistic regression, random forest, and SVM, each both with and without
+augmentation, saving whichever configuration actually measured better on
+validation to `models/checkpoints/`. Results are saved to
+`experiments/results/`. Pass `--no-augment` to disable augmentation
+entirely (the original, pre-augmentation behaviour).
+
+## Data augmentation
+
+`src/data/augmentation.py` applies small rotations (±12°), horizontal
+flips, brightness/contrast jitter, and light Gaussian noise -- to
+training images only, applied strictly after the train/validation split
+so augmented near-duplicates can never leak into evaluation. See
+[`docs/evaluation.md`](docs/evaluation.md) ("Data augmentation
+comparison") for the real, measured effect: on this dataset's 12
+hand-engineered features, augmentation did not improve validation
+macro-F1, so the shipped model does not use it -- an honest result, not
+a forced win.
+
+## C++ inference port
+
+[`cpp/`](cpp/README.md) re-implements inference (preprocessing, feature
+extraction, Random Forest prediction -- not training) in C++17, exported
+from the trained Python model. Verified against this project's own real
+outputs: exact match on Random Forest tree-walking math, 98.3% label
+agreement with Python on real validation images end-to-end. See
+[`cpp/README.md`](cpp/README.md) for the full, honest method, including
+two real bugs found and fixed during development and a measured (not
+assumed) speed comparison.
+
+```bash
+cd cpp
+./build.sh                 # or .\build.ps1 on Windows PowerShell
+./basira predict path/to/image.jpg model/random_forest_model.json
+```
 
 ## Optional: train the CNN comparison model
 

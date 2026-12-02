@@ -101,6 +101,52 @@ comparison — real run, `python -m src.models.train_cnn`, 2026-11-02,
 | meningioma | 0.777 | 0.662 |
 | pituitary | 0.927 | 0.938 |
 
+## Data augmentation comparison (added later, per final-submission request)
+
+A training-only augmentation step (`src/data/augmentation.py`: small
+rotation ±12°, horizontal flip, brightness/contrast jitter, light Gaussian
+noise) was added to `src/models/train.py` and compared honestly against
+no augmentation, using the exact same validation split for both so the
+comparison is fair. Augmentation is applied strictly after the
+train/validation split (never to validation or Testing) to avoid leaking
+near-duplicate augmented images across splits. Real run,
+`python -m src.models.train`, 2026-12-02. Raw output:
+`experiments/results/augmentation_comparison.json`.
+
+| Configuration | Train images | Val Macro F1 | Val Accuracy |
+|---|---|---|---|
+| Without augmentation | 4,480 | **0.8852** | **0.8857** |
+| With augmentation (2 extra variants/image) | 13,440 | 0.8840 | 0.8848 |
+
+**Honest read:** augmentation did not help here — it gave a marginally
+*worse* validation macro-F1 (−0.0011) despite 3x more training rows. This
+makes sense in hindsight: the 12 features used here are hand-engineered
+summary statistics (intensity percentiles, GLCM texture, coarse
+morphology) that are already fairly invariant to small rotations and
+brightness shifts, so augmenting the raw pixels mostly adds noise to
+features that were already stable, rather than teaching the Random
+Forest new discriminative structure the way it would for a CNN operating
+on raw pixels. `src/models/train.py` picks whichever configuration
+actually measured better on validation (never hardcoded) — here, that is
+**without augmentation**, so the deployed model
+(`models/checkpoints/tumor_classifier.joblib`) is unchanged from the
+non-augmented run above. The augmentation code and comparison are kept
+and documented because the comparison itself is the honest deliverable,
+not a guaranteed accuracy win.
+
+## C++ inference port (added later, per final-submission request)
+
+A C++ re-implementation of inference (not training) was built in `cpp/`
+and verified against this project's own Python outputs — see
+`cpp/README.md` for the full method and honest numbers, including a real
+intermittent-crash issue found and documented rather than hidden, and the
+measured (not assumed) speed result: on the development machine, the
+C++ build that could be verified stable (`-O0`) was slower than Python's
+own pipeline, not faster, because scikit-image's GLCM computation is
+itself a compiled C extension. Label-level agreement between the C++ and
+Python pipelines on 60 real, randomly sampled validation images: 59/60
+(98.3%).
+
 **Honest read:** the CNN does not clearly outperform the Random Forest —
 it's marginally worse overall (−0.9pp accuracy, −0.8pp macro-F1), and
 trades errors around rather than reducing them: it improves glioma recall

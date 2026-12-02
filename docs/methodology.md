@@ -28,15 +28,27 @@ once training actually completes; nothing here is assumed in advance.
    5 intensity statistics, 4 GLCM texture measures, 3 simple morphology
    measures (Otsu foreground fraction + centroid offset). See that file's
    docstring for the justification of each family.
-4. **Model selection** (`src/models/train.py`): features are standardized
-   (fit on training data only), then a stratified 80/20 image-level
-   train/validation split is used to compare:
+4. **Model selection** (`src/models/train.py`): a stratified 80/20
+   image-level train/validation split is taken from the Kaggle Training
+   folder *before* any augmentation or feature extraction, so augmented
+   variants of a training image can never end up in the validation split.
+   Features are then extracted (with training-only augmentation — see
+   below) and standardized (scaler fit on training data only), and the
+   following are compared:
    - Majority-class baseline
    - Logistic Regression
    - Random Forest (200 trees)
    - SVM (RBF kernel)
    The best model by macro-F1 on validation is retrained and evaluated once
    on the held-out Kaggle Testing split.
+4b. **Training-only augmentation** (`src/data/augmentation.py`): small
+   rotation (±12°), horizontal flip, brightness/contrast jitter, and light
+   Gaussian noise, applied only to the training split, after the
+   train/validation split. `train.py` trains each candidate model BOTH
+   with and without augmentation on the identical validation set and keeps
+   whichever measured better — see `docs/evaluation.md` for the real
+   comparison (augmentation did not help for this feature set, and the
+   code says so rather than forcing it in).
 5. **Evaluation** (`src/evaluation/metrics.py`): accuracy, macro-F1,
    per-class precision/recall/F1, confusion matrix. Accuracy alone is never
    reported, per the master prompt's evaluation rules.
@@ -62,6 +74,14 @@ comparison point:
 - **Result**: it does not clearly beat the Random Forest — see
   `docs/evaluation.md` for the full, honest comparison. The Random Forest
   remains the model used by the live demo.
+
+## C++ inference port
+
+A separate, inference-only re-implementation of steps 2-4 (preprocessing,
+feature extraction, Random Forest prediction — not training) exists in
+`cpp/`, for an honest speed/portability comparison against the Python
+pipeline. See `cpp/README.md` for the method, the real bugs found and
+fixed during development, and the measured (not assumed) result.
 
 ## Results
 

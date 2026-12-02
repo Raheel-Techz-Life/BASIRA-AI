@@ -1,0 +1,15 @@
+{
+  "without_augmentation": {
+    "n_train_images": 4480,
+    "best_model": "random_forest",
+    "val_macro_f1": 0.8851870822203087,
+    "val_accuracy": 0.8857142857142857
+  },
+  "with_augmentation": {
+    "n_train_images": 13440,
+    "augment_variants_per_image": 2,
+    "best_model": "random_forest",
+    "val_macro_f1": 0.8840336889377325,
+    "val_accuracy": 0.8848214285714285
+  }
+}

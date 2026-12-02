@@ -1,5 +1,6 @@
 {
   "model": "random_forest",
+  "configuration": "without_augmentation",
   "accuracy": 0.833125,
   "macro_f1": 0.8275945459732632,
   "per_class_report": {

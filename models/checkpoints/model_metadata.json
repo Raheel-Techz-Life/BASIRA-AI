@@ -1,5 +1,6 @@
 {
   "model_name": "random_forest",
+  "training_configuration": "without_augmentation",
   "feature_names": [
     "intensity_mean",
     "intensity_std",

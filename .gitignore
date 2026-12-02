@@ -12,3 +12,7 @@ models/checkpoints/_tmp_upload.png
 *.egg-info/
 train_run.log
 cnn_train_run.log
+cpp/basira
+cpp/basira.exe
+cpp/*.exe
+cpp/build/
