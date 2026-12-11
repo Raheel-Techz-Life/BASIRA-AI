@@ -16,3 +16,7 @@ BRAIN_TUMOR_CLASSES = ["notumor", "glioma", "meningioma", "pituitary"]
 
 IMAGE_SIZE = (128, 128)  # resize target for feature extraction
 RANDOM_SEED = 42
+
+# IXI (normal-brain-only, https://brain-development.org/ixi-dataset/) — used
+# ONLY to train the separate one-class anomaly detector (src/models/train_anomaly.py).
+IXI_RAW_DIR = DATA_RAW.parent / "ixi_raw"

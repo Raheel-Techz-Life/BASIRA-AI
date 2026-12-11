@@ -34,6 +34,11 @@ from src.models.predict import (
     load_model,
     predict_image,
 )
+from src.models.predict_anomaly import (
+    AnomalyDetectorUnavailable,
+    load_anomaly_model,
+    predict_anomaly,
+)
 from src.utils.config import (
     BRAIN_TUMOR_CLASSES,
     BRAIN_TUMOR_MRI_DIR,
@@ -677,6 +682,42 @@ with tab_try:
                 st.warning(str(exc))
             except ModelCompatibilityError as exc:
                 st.error(str(exc))
+
+            st.markdown("---")
+            st.subheader("Anomaly Detection (IXI normal-only) — separate experiment")
+            st.info(
+                "A second, independent model, trained **only** on normal "
+                "brain scans from the public IXI dataset — it has never "
+                "been shown a tumor image. It can only say whether this "
+                "scan's features look unlike the normal brains it learned "
+                "from; it cannot and does not identify a tumor type. This "
+                "is a one-class anomaly detector (IsolationForest), not a "
+                "classifier, and its output has not been validated against "
+                "labeled tumor data in this environment — see "
+                "`src/models/train_anomaly.py` for the full caveat."
+            )
+            try:
+                anomaly_model, anomaly_scaler = load_anomaly_model()
+                tmp_path2 = MODELS_DIR / "_tmp_upload_anomaly.png"
+                img.save(tmp_path2)
+                anomaly_result = predict_anomaly(tmp_path2, anomaly_model, anomaly_scaler)
+                tmp_path2.unlink(missing_ok=True)
+
+                a_col1, a_col2 = st.columns(2)
+                with a_col1:
+                    st.metric(
+                        "Verdict",
+                        "⚠️ Unlike normal brains" if anomaly_result["is_anomalous"] else "✅ Looks normal-like",
+                    )
+                with a_col2:
+                    st.metric("Normality score", f"{anomaly_result['normality_score']:.3f}")
+                st.caption(
+                    "Higher normality score = more similar to the IXI "
+                    "normal-brain feature distribution the model was "
+                    "trained on."
+                )
+            except AnomalyDetectorUnavailable as exc:
+                st.warning(str(exc))
 
 # ------------------------------------------------------------ Results tab
 with tab_results:

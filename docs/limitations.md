@@ -12,6 +12,33 @@
    *classification* (what is actually implemented). Flagged for mentor
    discussion, not silently resolved.
 
+## IXI normal-only anomaly detector (src/models/train_anomaly.py)
+
+A separate, additional experiment: an IsolationForest trained **only** on
+normal-brain features extracted from the public IXI dataset
+(https://brain-development.org/ixi-dataset/, ~600 healthy T1 volumes, no
+tumor cases at all).
+
+1. **It has never seen a tumor image.** Because IXI contains no tumor
+   cases, this model cannot learn what a tumor looks like — it can only
+   learn what *normal* feature values look like, then flag images whose
+   features deviate from that. It is a one-class anomaly detector, not a
+   tumor classifier, and the app's UI says so explicitly wherever it
+   appears.
+2. **Not evaluated against labeled tumor data in this environment.**
+   `train_anomaly.py` includes an `evaluate_against_labeled_dataset()`
+   function to score real Kaggle tumor/no-tumor images against this model
+   (do tumor classes get flagged as anomalous more often than `notumor`?),
+   but that requires the separately-licensed Kaggle dataset to be present
+   locally, which it was not when this model was built. **Do not state an
+   accuracy or detection-rate number for this model in the demo unless
+   that evaluation has actually been run and you have the real numbers in
+   front of you.**
+3. **It reuses the exact same 12-feature extraction** as the primary
+   Random Forest (`src/data/feature_extraction.py`), just fit to a
+   different (normal-only) distribution — so everything in Section 4 of
+   `docs/MASTER_EXPLAINER.md` about what each feature means still applies.
+
 ## Educational baseline demo limitations
 
 1. **No patient identifiers.** The Kaggle "Brain Tumor MRI Dataset" ships as
