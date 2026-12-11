@@ -761,24 +761,44 @@ def render_brain_story(height: int = 720) -> None:
         // ([data-testid="stMain"]), not window/body/documentElement —
         // window.parent.scrollBy() (tried first) silently does nothing,
         // since the window-level scrolling element isn't what's actually
-        // scrollable in Streamlit's layout. Walk up through every nested
-        // frame (Streamlit Cloud wraps the app itself in extra iframes
-        // beyond the ones running locally) to find and scroll it directly.
+        // scrollable in Streamlit's layout. Walk up through nested frames
+        // (Streamlit Cloud wraps the app in one more iframe than running
+        // locally) ONCE to find it, then cache that reference — re-running
+        // this walk on every single wheel tick (many per second during a
+        // scroll gesture) is what was making scrolling visibly stutter.
         const legendPanelEl = document.getElementById('story-legend-panel');
-        function scrollHostPage(deltaY) {
+        let cachedMainEl = null;
+        function getMainEl() {
+            if (cachedMainEl && cachedMainEl.isConnected) return cachedMainEl;
             try {
                 let win = window.parent;
                 for (let i = 0; i < 5 && win; i++) {
                     const main = win.document.querySelector('[data-testid="stMain"]');
-                    if (main) { main.scrollTop += deltaY; return; }
+                    if (main) { cachedMainEl = main; return main; }
                     if (win === win.parent) break;
                     win = win.parent;
                 }
             } catch (err) { /* cross-origin: nothing we can do */ }
+            return null;
         }
+
+        // As the page scrolls, this whole iframe (legend included) moves
+        // with it, so a cursor that's NOT moving can drift off the legend
+        // mid-gesture — each wheel tick is still hit-tested correctly, but
+        // the result flips partway through what the viewer experiences as
+        // one continuous scroll. Locking the legend-or-page decision for
+        // the whole gesture (reset after a short pause) avoids that flip.
+        let wheelGestureIsLegend = null;
+        let wheelGestureResetTimer = null;
         wrap.addEventListener('wheel', (e) => {
-            if (legendPanelEl.contains(e.target)) return;
-            scrollHostPage(e.deltaY);
+            if (wheelGestureIsLegend === null) {
+                wheelGestureIsLegend = legendPanelEl.contains(e.target);
+            }
+            clearTimeout(wheelGestureResetTimer);
+            wheelGestureResetTimer = setTimeout(() => { wheelGestureIsLegend = null; }, 200);
+            if (wheelGestureIsLegend) return;
+            const main = getMainEl();
+            if (main) { main.scrollTop += e.deltaY; }
         }, { passive: true });
 
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
