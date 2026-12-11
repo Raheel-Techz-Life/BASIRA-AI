@@ -16,6 +16,7 @@ feature importances come from the actual last training run
 tab loads real images from the held-out Testing split — nothing on this
 page is fabricated or placeholder data.
 """
+import base64
 import io
 import json
 import os
@@ -325,10 +326,21 @@ BRAIN_GROUP_JS = r"""
     // no materials/normals of their own — just raw geometry — so the same
     // electric-blue, semi-transparent material above is applied here too,
     // via computeVertexNormals() since the GLB ships position data only).
-    function loadGlbBrainMeshes(url) {
+    //
+    // base64Data is parsed directly in-memory (GLTFLoader.parse), not
+    // fetched by URL (GLTFLoader.load) — Streamlit's static-file route
+    // (server.enableStaticServing) worked on localhost but came back 404
+    // on the deployed Streamlit Community Cloud instance (verified by
+    // hitting the URL directly), silently dropping back to the low-poly
+    // procedural placeholder there. Embedding the model's bytes in the
+    // page itself has no dependency on that route at all.
+    function loadGlbBrainMeshes(base64Data) {
         return new Promise((resolve, reject) => {
+            const binary = atob(base64Data);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
             const loader = new THREE.GLTFLoader();
-            loader.load(url, (gltf) => {
+            loader.parse(bytes.buffer, '', (gltf) => {
                 let geo = null;
                 gltf.scene.traverse((child) => {
                     if (child.isMesh && !geo) geo = child.geometry;
@@ -341,7 +353,7 @@ BRAIN_GROUP_JS = r"""
                 geo.scale(scale, scale, scale);
                 let pointCount = geo.attributes.position.count;
                 resolve({ meshes: brainMeshesFromGeometry(geo), pointCount });
-            }, undefined, (err) => reject(err));
+            }, (err) => reject(err));
         });
     }
 """
@@ -428,6 +440,20 @@ BRAIN_STORY_STOPS = (
     [{**s, "mode": "anatomy", "phase": "Part 1 — Explore the anatomy"} for s in BRAIN_STORY_SECTIONS]
     + [{**s, "mode": "tumor", "phase": "Part 2 — Where tumors form"} for s in BRAIN_STORY_SECTIONS]
 )
+
+
+@st.cache_resource
+def _load_glb_base64(filename: str) -> str:
+    """Base64 of a GLB model, embedded directly in the page rather than
+    fetched by URL — see the long comment on loadGlbBrainMeshes in
+    BRAIN_GROUP_JS for why: Streamlit's static-file-serving route 404s
+    on the deployed Streamlit Community Cloud instance even though it
+    works on localhost, so the brain silently fell back to the low-poly
+    procedural placeholder there. Cached so the ~4MB read+encode happens
+    once per process, not on every rerun/model switch.
+    """
+    path = PROJECT_ROOT / "static" / "models" / filename
+    return base64.b64encode(path.read_bytes()).decode("ascii")
 
 
 def render_brain_story(height: int = 720) -> None:
@@ -592,8 +618,8 @@ def render_brain_story(height: int = 720) -> None:
         scene.add(group);
 
         const GLB_MODELS = {
-            detailed: { url: '/app/static/models/brain_detailed.glb', label: 'Detailed brain model (Meshy AI)' },
-            transparent: { url: '/app/static/models/brain_transparent.glb', label: 'Transparent brain model (Meshy AI)' },
+            detailed: { data: '__GLB_DETAILED_B64__', label: 'Detailed brain model (Meshy AI)' },
+            transparent: { data: '__GLB_TRANSPARENT_B64__', label: 'Transparent brain model (Meshy AI)' },
         };
         let currentMeshes = [];
         const statusEl = document.getElementById('story-model-status');
@@ -615,7 +641,7 @@ def render_brain_story(height: int = 720) -> None:
             statusEl.textContent = 'use ‹ Prev / Next › to explore · loading ' + GLB_MODELS[key].label + '…';
             btnActive.style.background = 'rgba(47,217,255,0.18)'; btnActive.style.color = '#eafbff'; btnActive.style.borderColor = 'rgba(47,217,255,0.5)';
             btnInactive.style.background = 'rgba(4,7,13,0.6)'; btnInactive.style.color = '#9ff2ff'; btnInactive.style.borderColor = 'rgba(47,217,255,0.3)';
-            loadGlbBrainMeshes(GLB_MODELS[key].url).then(({ meshes }) => {
+            loadGlbBrainMeshes(GLB_MODELS[key].data).then(({ meshes }) => {
                 swapMeshes(meshes);
                 statusEl.textContent = 'use ‹ Prev / Next › to explore · ' + GLB_MODELS[key].label + ' (not a real scan)';
             }).catch((err) => {
@@ -773,6 +799,8 @@ def render_brain_story(height: int = 720) -> None:
     })();
     </script>
     """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js).replace("__WAVES__", waves_js)
+    html = html.replace("__GLB_DETAILED_B64__", _load_glb_base64("brain_detailed.glb"))
+    html = html.replace("__GLB_TRANSPARENT_B64__", _load_glb_base64("brain_transparent.glb"))
     html = html.replace("__BUILD_BRAIN_GROUP_FN__", BRAIN_GROUP_JS)
     components.html(html, height=height + 10)
 

@@ -5,7 +5,7 @@ scikit-learn==1.9.1
 scikit-image
 Pillow
 matplotlib
-streamlit
+streamlit==1.68.0
 joblib
 nibabel
 pytest
