@@ -580,9 +580,18 @@ def render_brain_story(height: int = 720) -> None:
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
         camera.position.set(0, 1.2, 7);
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        // powerPreference asks for the discrete GPU where one exists
+        // (laptops commonly default WebGL to the integrated chip, which
+        // struggles most with this scene's overlapping transparent
+        // meshes). Pixel ratio capped at 1.5 rather than 2 — on a 2x/3x
+        // display that's still well above 1x, visually indistinguishable
+        // at normal viewing distance, but meaningfully fewer fragments
+        // for the GPU to shade every frame. Neither touches the model's
+        // own geometry/point density — nothing about the brain itself is
+        // reduced, only how many screen pixels it's rasterized into.
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
         renderer.setSize(width, height);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 
         // The camera stays fixed/centered; the viewer drags to orbit it
         // themselves (click + hold + move). enableZoom is off so the wheel
