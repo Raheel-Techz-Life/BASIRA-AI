@@ -118,8 +118,16 @@ st.markdown(
         border-radius: 16px;
         padding: 0.55rem 1rem 0.8rem 1rem;
         margin-bottom: 0.4rem;
+        position: relative;
     }}
-    div[data-testid="column"] div.stButton > button {{
+    /* A right-edge fade so a scrollable nav doesn't just look cut off
+       mid-pill with no hint that more links are reachable by swiping. */
+    .st-key-navbar::after {{
+        content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 28px;
+        background: linear-gradient(90deg, transparent, rgba(2,6,14,0.94));
+        border-radius: 0 16px 16px 0; pointer-events: none;
+    }}
+    div[data-testid="stColumn"] div.stButton > button {{
         border-radius: 999px !important;
     }}
 
@@ -128,13 +136,13 @@ st.markdown(
        else far down) rather than shrinking them side by side. Force the
        row to stay horizontal and scroll instead — a compact, swipeable
        pill strip, the normal mobile pattern for a nav bar. */
-    @media (max-width: 640px) {{
+    @media (max-width: 900px) {{
         .st-key-navbar div[data-testid="stHorizontalBlock"] {{
             flex-wrap: nowrap !important;
             overflow-x: auto !important;
             gap: 0.4rem !important;
         }}
-        .st-key-navbar div[data-testid="column"] {{
+        .st-key-navbar div[data-testid="stColumn"] {{
             flex: 0 0 auto !important;
             width: auto !important;
             min-width: 0 !important;
@@ -187,7 +195,7 @@ st.markdown(
        detector: trained (1392 normal-brain slices)") that nowrap makes
        it run off a narrow screen instead of wrapping to the next line
        within the pill, the one thing nowrap can't do across flex items. */
-    @media (max-width: 480px) {{
+    @media (max-width: 900px) {{
         .basira-pill {{ white-space: normal !important; }}
     }}
     .basira-pill.info {{ color: {ACCENT}; border-color: {ACCENT_BORDER}; background: {ACCENT_SOFT}; }}
@@ -528,7 +536,7 @@ def render_brain_story(height: int = 720) -> None:
          (style="..."), which otherwise always beats a stylesheet rule
          regardless of selector — !important is required here to
          actually override them, not stylistic preference. */
-      @media (max-width: 480px) {
+      @media (max-width: 900px) {
         #story-model-status { display: none !important; }
         #story-phase-banner { top: 58px !important; font-size: 9px !important; padding: 4px 10px !important; }
         .story-model-btn { font-size: 9px !important; padding: 4px 7px !important; }
