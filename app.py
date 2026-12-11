@@ -23,6 +23,7 @@ import os
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from PIL import Image
 
 from src.data.feature_extraction import extract_features
@@ -52,113 +53,262 @@ DISCLAIMER = (
     "Independent clinical validation is required."
 )
 
+ACCENT = "#2FD9FF"          # electric cyan-blue
+ACCENT_SOFT = "rgba(47,217,255,0.14)"
+ACCENT_BORDER = "rgba(47,217,255,0.35)"
+
 st.markdown(
-    """
+    f"""
     <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    html, body, [class*="css"] {{ font-family: 'Space Grotesk', sans-serif; }}
+
+    .stApp {{
+        background:
+            radial-gradient(ellipse 900px 500px at 15% -10%, rgba(47,217,255,0.09), transparent),
+            radial-gradient(ellipse 700px 500px at 100% 0%, rgba(47,111,255,0.10), transparent),
+            #04070D;
+    }}
+
     /* Tighten Streamlit's default top padding so the hero sits closer to the tabs */
-    .block-container { padding-top: 2rem; max-width: 1100px; }
+    .block-container {{ padding-top: 1.6rem; max-width: 1180px; }}
 
-    .basira-hero {
-        padding: 1.6rem 2rem;
-        border-radius: 16px;
-        background: linear-gradient(135deg, rgba(108,92,231,0.26), rgba(108,92,231,0.03));
-        border: 1px solid rgba(108,92,231,0.3);
+    .basira-hero {{
+        padding: 1.8rem 2.1rem;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(47,217,255,0.10), rgba(4,7,13,0.2));
+        border: 1px solid {ACCENT_BORDER};
+        box-shadow: 0 0 60px -20px rgba(47,217,255,0.35);
         margin-bottom: 0.9rem;
-    }
-    .basira-eyebrow {
+    }}
+    .basira-eyebrow {{
         text-transform: uppercase;
-        letter-spacing: 0.08em;
-        font-size: 0.72rem;
-        font-weight: 700;
-        color: #A9A7C7;
-        margin-bottom: 0.4rem;
-    }
-    .basira-hero h1 { margin: 0 0 0.5rem 0; font-size: 1.85rem; line-height: 1.2; }
-    .basira-tag { color: #C6C3E8; font-size: 0.95rem; max-width: 620px; line-height: 1.5; margin-bottom: 0.9rem; }
+        letter-spacing: 0.14em;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.7rem;
+        font-weight: 500;
+        color: {ACCENT};
+        margin-bottom: 0.5rem;
+    }}
+    .basira-hero h1 {{
+        margin: 0 0 0.5rem 0; font-size: 2rem; line-height: 1.2; font-weight: 700;
+        background: linear-gradient(90deg, #EAFBFF, {ACCENT} 85%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }}
+    .basira-tag {{ color: #9FB4C7; font-size: 0.95rem; max-width: 620px; line-height: 1.55; margin-bottom: 1rem; }}
 
-    .basira-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-    .basira-pill {
+    .basira-pills {{ display: flex; gap: 0.5rem; flex-wrap: wrap; }}
+    .basira-pill {{
         display: inline-flex; align-items: center; gap: 0.3rem;
-        padding: 0.25rem 0.65rem; border-radius: 999px;
-        font-size: 0.72rem; font-weight: 600;
+        padding: 0.25rem 0.7rem; border-radius: 999px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.7rem; font-weight: 500;
         border: 1px solid rgba(255,255,255,0.12);
-        background: rgba(255,255,255,0.05);
+        background: rgba(255,255,255,0.04);
         white-space: nowrap;
-    }
-    .basira-pill.ok { color: #2ECC71; border-color: rgba(46,204,113,0.4); background: rgba(46,204,113,0.08); }
-    .basira-pill.warn { color: #E7857A; border-color: rgba(231,76,60,0.35); background: rgba(231,76,60,0.07); }
+    }}
+    .basira-pill.ok {{ color: #4FE8A4; border-color: rgba(79,232,164,0.4); background: rgba(79,232,164,0.08); }}
+    .basira-pill.warn {{ color: #FF8B7A; border-color: rgba(255,139,122,0.35); background: rgba(255,139,122,0.07); }}
 
-    .basira-disclaimer {
+    .basira-disclaimer {{
         font-size: 0.8rem;
-        color: #B8AF8F;
-        padding: 0.45rem 0.8rem;
+        color: #C9B98A;
+        padding: 0.5rem 0.85rem;
         border-left: 3px solid #8A7A2E;
         background: rgba(138,122,46,0.08);
         border-radius: 4px;
         margin-bottom: 1rem;
-        line-height: 1.4;
-    }
+        line-height: 1.45;
+    }}
 
-    .pipeline-wrap {
-        display: flex;
-        align-items: center;
-        gap: 0.35rem;
-        flex-wrap: wrap;
+    .pipeline-wrap {{
+        display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;
         margin: 0.4rem 0 1rem 0;
-    }
-    .pipeline-step {
-        flex: 1;
-        min-width: 95px;
-        padding: 0.55rem 0.5rem;
-        border-radius: 10px;
-        background: rgba(108,92,231,0.08);
-        border: 1px solid rgba(108,92,231,0.25);
-        text-align: center;
-        font-size: 0.76rem;
-        line-height: 1.3;
-    }
-    .pipeline-step .num {
-        display: inline-block;
-        width: 18px; height: 18px;
-        border-radius: 50%;
-        background: #6C5CE7;
-        color: white;
-        font-size: 0.68rem;
-        line-height: 18px;
-        margin-bottom: 0.25rem;
-    }
-    .pipeline-arrow { color: #6C5CE7; font-size: 1rem; }
+    }}
+    .pipeline-step {{
+        flex: 1; min-width: 95px; padding: 0.6rem 0.5rem; border-radius: 10px;
+        background: {ACCENT_SOFT}; border: 1px solid {ACCENT_BORDER};
+        text-align: center; font-size: 0.76rem; line-height: 1.3; color: #CFEFFF;
+    }}
+    .pipeline-step .num {{
+        display: inline-block; width: 18px; height: 18px; border-radius: 50%;
+        background: {ACCENT}; color: #04070D; font-weight: 700;
+        font-size: 0.68rem; line-height: 18px; margin-bottom: 0.25rem;
+    }}
+    .pipeline-arrow {{ color: {ACCENT}; font-size: 1rem; }}
 
-    .sample-card {
-        text-align: center;
-        padding: 0.5rem;
-        border-radius: 10px;
-        border: 1px solid rgba(255,255,255,0.08);
-        background: rgba(255,255,255,0.02);
-    }
+    .sample-card {{
+        text-align: center; padding: 0.5rem; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.02);
+    }}
 
-    .chip-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0.2rem 0; }
-    .chip {
-        padding: 0.28rem 0.7rem; border-radius: 999px; font-size: 0.76rem;
-        background: rgba(108,92,231,0.1); border: 1px solid rgba(108,92,231,0.3);
-        color: #D6D2FA;
-    }
+    .chip-row {{ display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.4rem 0 0.2rem 0; }}
+    .chip {{
+        padding: 0.28rem 0.75rem; border-radius: 999px; font-size: 0.76rem;
+        background: {ACCENT_SOFT}; border: 1px solid {ACCENT_BORDER}; color: #CFEFFF;
+    }}
 
-    /* Pill-style buttons, echoing a "Quick demo" action-button look */
-    div.stButton > button {
+    div.stButton > button {{
         border-radius: 999px !important;
-        border: 1px solid rgba(108,92,231,0.4) !important;
+        border: 1px solid rgba(47,217,255,0.45) !important;
         font-weight: 600 !important;
         padding: 0.3rem 1rem !important;
-    }
-    div.stButton > button:hover {
-        border-color: #6C5CE7 !important;
-        color: #6C5CE7 !important;
-    }
+        background: rgba(47,217,255,0.05) !important;
+    }}
+    div.stButton > button:hover {{
+        border-color: {ACCENT} !important;
+        color: {ACCENT} !important;
+    }}
+
+    /* Brainwave band strip */
+    .wave-strip {{ display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.3rem; }}
+    .wave-card {{
+        flex: 1; min-width: 150px; padding: 0.7rem 0.85rem; border-radius: 12px;
+        background: linear-gradient(160deg, rgba(47,217,255,0.08), rgba(4,7,13,0.1));
+        border: 1px solid rgba(47,217,255,0.22);
+    }}
+    .wave-card .wave-name {{
+        font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.85rem;
+        color: {ACCENT}; display:flex; justify-content: space-between;
+    }}
+    .wave-card .wave-hz {{ color: #7FA8BF; font-size: 0.72rem; font-family: 'JetBrains Mono', monospace; }}
+    .wave-card .wave-desc {{ color: #B9CCDA; font-size: 0.74rem; margin-top: 0.3rem; line-height: 1.35; }}
     </style>
     """,
     unsafe_allow_html=True,
 )
+
+BRAINWAVE_BANDS = [
+    ("Delta", "0.5–4 Hz", "Deep, dreamless sleep; dominant in infants and during restorative healing."),
+    ("Theta", "4–8 Hz", "Light sleep, deep meditation, and memory consolidation."),
+    ("Alpha", "8–13 Hz", "Relaxed wakefulness — calm, eyes-closed resting focus."),
+    ("Beta", "13–30 Hz", "Active thinking, alert problem-solving, normal waking consciousness."),
+    ("Gamma", "30–100 Hz", "High-level cognitive processing, sensory binding, peak concentration."),
+]
+
+
+def render_brain_hero(height: int = 360) -> None:
+    """A procedurally generated, interactive 3D brain visual.
+
+    This is a stylized decorative visualization (a noise-displaced
+    icosahedron rendered as a glowing point/wireframe mesh) — NOT a real
+    patient scan or an anatomically precise brain model, and it plays no
+    role in the actual MRI pipeline. It exists purely as a visual
+    centerpiece. Drag or scroll with the mouse over it to rotate.
+    """
+    html = """
+    <div id="basira-brain-wrap" style="width:100%; height:__HEIGHT__px; position:relative;
+         border-radius:18px; overflow:hidden; border:1px solid rgba(47,217,255,0.28);
+         background: radial-gradient(ellipse at center, rgba(10,30,45,0.9), #04070D 75%);">
+      <canvas id="basira-brain-canvas" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
+      <div style="position:absolute; bottom:8px; left:14px; font-family:'JetBrains Mono',monospace;
+           font-size:10px; letter-spacing:0.08em; color:rgba(160,220,255,0.55); text-transform:uppercase;">
+        drag / scroll to rotate · stylized visualization, not a real scan
+      </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+    (function() {
+        const wrap = document.getElementById('basira-brain-wrap');
+        const canvas = document.getElementById('basira-brain-canvas');
+        const width = wrap.clientWidth, height = wrap.clientHeight;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+        camera.position.z = 7.5;
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // Procedural "brain-like" blob: an icosahedron whose vertices are
+        // displaced by layered sine waves (a cheap stand-in for simplex
+        // noise, no external noise library needed) so it reads as an
+        // organic, folded form rather than a plain geometric solid.
+        const geo = new THREE.IcosahedronGeometry(2.4, 5);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i);
+            const n = v.clone().normalize();
+            const freq = 3.2;
+            const noise = Math.sin(n.x * freq * 2.1 + n.y * 3.0) * 0.18
+                        + Math.sin(n.y * freq * 2.7 + n.z * 4.1) * 0.14
+                        + Math.sin(n.z * freq * 1.8 + n.x * 2.3) * 0.16;
+            const displaced = v.clone().addScaledVector(n, noise);
+            pos.setXYZ(i, displaced.x, displaced.y * 1.12, displaced.z * 0.92);
+        }
+        geo.computeVertexNormals();
+
+        const wireGeo = new THREE.WireframeGeometry(geo);
+        const wireMat = new THREE.LineBasicMaterial({
+            color: 0x2fd9ff, transparent: true, opacity: 0.35,
+        });
+        const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
+        scene.add(wireMesh);
+
+        const pointsMat = new THREE.PointsMaterial({
+            color: 0x9ff2ff, size: 0.028, transparent: true, opacity: 0.9,
+        });
+        const points = new THREE.Points(geo, pointsMat);
+        scene.add(points);
+
+        const group = new THREE.Group();
+        group.add(wireMesh);
+        group.add(points);
+        group.rotation.x = 0.25;
+        scene.add(group);
+
+        // A faint core glow sphere for depth.
+        const coreGeo = new THREE.SphereGeometry(1.4, 24, 24);
+        const coreMat = new THREE.MeshBasicMaterial({
+            color: 0x1566aa, transparent: true, opacity: 0.12,
+        });
+        group.add(new THREE.Mesh(coreGeo, coreMat));
+
+        let autoRotate = 0.0022;
+        let dragging = false, lastX = 0, lastY = 0;
+        let velX = 0, velY = 0;
+
+        canvas.addEventListener('mousedown', (e) => {
+            dragging = true; lastX = e.clientX; lastY = e.clientY;
+            canvas.style.cursor = 'grabbing';
+        });
+        window.addEventListener('mouseup', () => { dragging = false; canvas.style.cursor = 'grab'; });
+        window.addEventListener('mousemove', (e) => {
+            if (!dragging) return;
+            velY = (e.clientX - lastX) * 0.005;
+            velX = (e.clientY - lastY) * 0.005;
+            group.rotation.y += velY;
+            group.rotation.x += velX;
+            lastX = e.clientX; lastY = e.clientY;
+        });
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            group.rotation.y += e.deltaY * 0.0016;
+        }, { passive: false });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (!dragging) {
+                group.rotation.y += autoRotate;
+                velX *= 0.94; velY *= 0.94;
+                group.rotation.x += velX * 0.02;
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            const w = wrap.clientWidth, h = wrap.clientHeight;
+            camera.aspect = w / h; camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        });
+    })();
+    </script>
+    """.replace("__HEIGHT__", str(height))
+    components.html(html, height=height + 10)
+
 
 if "admin_authenticated" not in st.session_state:
     st.session_state.admin_authenticated = False
@@ -221,26 +371,47 @@ dataset_pill = (
     else '<span class="basira-pill warn">⚠️ Dataset: missing</span>'
 )
 
-st.markdown(
-    f"""
-    <div class="basira-hero">
-        <div class="basira-eyebrow">🧠 Basira AI — Brain MRI research prototype</div>
-        <h1>Looking for patterns a first glance misses.</h1>
-        <div class="basira-tag">
-            Basira (بصيرة) means insight. This prototype pairs a real MRI
-            feature-extraction pipeline with a traditional ML classifier —
-            built, trained and evaluated end-to-end.
+hero_col, brain_col = st.columns([3, 2])
+with hero_col:
+    st.markdown(
+        f"""
+        <div class="basira-hero" style="height:100%;">
+            <div class="basira-eyebrow">🧠 Basira AI — Brain MRI research prototype</div>
+            <h1>Looking for patterns a first glance misses.</h1>
+            <div class="basira-tag">
+                Basira (بصيرة) means insight. This prototype pairs a real MRI
+                feature-extraction pipeline with a traditional ML classifier —
+                built, trained and evaluated end-to-end.
+            </div>
+            <div class="basira-pills">
+                {dataset_pill}
+                {model_pill}
+                <span class="basira-pill warn">🔴 Future-risk model: not built</span>
+            </div>
         </div>
-        <div class="basira-pills">
-            {dataset_pill}
-            {model_pill}
-            <span class="basira-pill warn">🔴 Future-risk model: not built</span>
-        </div>
-    </div>
-    <div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
+with brain_col:
+    render_brain_hero(height=300)
+
+st.markdown(f'<div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>', unsafe_allow_html=True)
+
+with st.expander("🌊 EEG brainwave bands — general neuroscience background", expanded=False):
+    st.caption(
+        "Context only: EEG brainwave bands are an *electrical-activity* "
+        "measurement (a different modality entirely from the structural "
+        "MRI this project classifies). Shown here as neuroscience "
+        "background, not as something Basira AI measures or uses."
+    )
+    wave_html = "".join(
+        f"""<div class="wave-card">
+              <div class="wave-name">{name}<span class="wave-hz">{hz}</span></div>
+              <div class="wave-desc">{desc}</div>
+            </div>"""
+        for name, hz, desc in BRAINWAVE_BANDS
+    )
+    st.markdown(f'<div class="wave-strip">{wave_html}</div>', unsafe_allow_html=True)
 
 tab_overview, tab_try, tab_results, tab_docs = st.tabs(
     ["🏠 Overview", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
