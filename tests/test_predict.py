@@ -3,10 +3,30 @@
 Skips cleanly if the model hasn't been trained yet (e.g. a fresh clone
 before the dataset is downloaded), rather than failing the whole suite.
 """
+import json
+
 import pytest
 
-from src.models.predict import TumorClassifierUnavailable, load_model, predict_image
+from src.models.predict import (
+    ModelCompatibilityError,
+    TumorClassifierUnavailable,
+    load_model,
+    predict_image,
+)
 from src.utils.config import BRAIN_TUMOR_MRI_DIR
+
+
+def test_load_model_rejects_sklearn_version_mismatch(tmp_path, monkeypatch):
+    (tmp_path / "tumor_classifier.joblib").touch()
+    (tmp_path / "feature_scaler.joblib").touch()
+    (tmp_path / "model_metadata.json").write_text(
+        json.dumps({"scikit_learn_version": "0.0"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("src.models.predict.MODELS_DIR", tmp_path)
+
+    with pytest.raises(ModelCompatibilityError, match="requires scikit-learn 0.0"):
+        load_model()
 
 
 def test_predict_on_a_real_test_image():

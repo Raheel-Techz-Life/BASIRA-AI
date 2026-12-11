@@ -12,6 +12,7 @@ import json
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
@@ -248,6 +249,7 @@ def main():
                 "classes": BRAIN_TUMOR_CLASSES,
                 "task": "educational_existing_tumor_classification",
                 "NOT": "future_tumor_risk_prediction",
+                "scikit_learn_version": sklearn.__version__,
             },
             f,
             indent=2,

@@ -22,5 +22,6 @@
     "pituitary"
   ],
   "task": "educational_existing_tumor_classification",
-  "NOT": "future_tumor_risk_prediction"
+  "NOT": "future_tumor_risk_prediction",
+  "scikit_learn_version": "1.9.1"
 }

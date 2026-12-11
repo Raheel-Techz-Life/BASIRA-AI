@@ -9,6 +9,7 @@ from pathlib import Path
 
 import joblib
 import numpy as np
+import sklearn
 
 from src.data.feature_extraction import FEATURE_NAMES, extract_features
 from src.data.preprocessing import load_and_preprocess
@@ -16,6 +17,10 @@ from src.utils.config import MODELS_DIR
 
 
 class TumorClassifierUnavailable(RuntimeError):
+    pass
+
+
+class ModelCompatibilityError(RuntimeError):
     pass
 
 
@@ -27,10 +32,18 @@ def load_model():
         raise TumorClassifierUnavailable(
             "No trained model found. Run `python -m src.models.train` first."
         )
-    model = joblib.load(model_path)
-    scaler = joblib.load(scaler_path)
     with open(meta_path) as f:
         metadata = json.load(f)
+    model_version = metadata.get("scikit_learn_version")
+    if model_version != sklearn.__version__:
+        expected = model_version or "not recorded"
+        raise ModelCompatibilityError(
+            f"The trained model requires scikit-learn {expected}, but this "
+            f"environment has {sklearn.__version__}. Install the pinned "
+            "dependencies from requirements.txt and restart the app."
+        )
+    model = joblib.load(model_path)
+    scaler = joblib.load(scaler_path)
     return model, scaler, metadata
 
 

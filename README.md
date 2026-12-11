@@ -44,6 +44,10 @@ C:\Python313\python.exe -m venv venv
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
+The committed classifier was serialized with scikit-learn 1.9.1, so that
+version is pinned in `requirements.txt`. Keep it aligned with the model
+artifacts; retrain and commit matching artifacts before changing the pin.
+
 ## Get the dataset (required for the educational demo)
 
 1. Download **Brain Tumor MRI Dataset** (masoudnickparvar) from Kaggle:
@@ -146,8 +150,8 @@ deployment can serve predictions without retraining.
 
 1. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub.
 2. **New app** → repo `Raheel-Techz-Life/BASIRA-AI`, branch `main`, main
-   file path `app.py`. Python version is pinned via `.python-version`
-   (3.12).
+   file path `app.py`. Use Python 3.12, as pinned via `.python-version`;
+   the committed classifier requires scikit-learn 1.9.1.
 3. Deploy — it installs from `requirements.txt` only (lean, no PyTorch).
 4. Optional: to enable the admin export panel, add
    `BASIRA_ADMIN_PASSWORD` as a secret under **Settings → Secrets**.

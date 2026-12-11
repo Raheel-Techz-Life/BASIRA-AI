@@ -27,7 +27,12 @@ from PIL import Image
 
 from src.data.feature_extraction import extract_features
 from src.data.preprocessing import preprocess_image
-from src.models.predict import TumorClassifierUnavailable, load_model, predict_image
+from src.models.predict import (
+    ModelCompatibilityError,
+    TumorClassifierUnavailable,
+    load_model,
+    predict_image,
+)
 from src.utils.config import (
     BRAIN_TUMOR_CLASSES,
     BRAIN_TUMOR_MRI_DIR,
@@ -187,16 +192,29 @@ with st.sidebar:
 try:
     _, _, app_metadata = load_model()
     model_available = True
+    model_compatibility_error = None
 except TumorClassifierUnavailable:
     model_available = False
     app_metadata = None
+    model_compatibility_error = None
+except ModelCompatibilityError as exc:
+    model_available = False
+    app_metadata = None
+    model_compatibility_error = str(exc)
 
 dataset_ready = BRAIN_TUMOR_MRI_DIR.exists()
 model_pill = (
     f'<span class="basira-pill ok">✅ Model: {app_metadata["model_name"]}</span>'
     if model_available
-    else '<span class="basira-pill warn">⚠️ Model: not trained</span>'
+    else (
+        '<span class="basira-pill warn">⚠️ Model: incompatible</span>'
+        if model_compatibility_error
+        else '<span class="basira-pill warn">⚠️ Model: not trained</span>'
+    )
 )
+if model_compatibility_error:
+    st.warning(model_compatibility_error)
+
 dataset_pill = (
     '<span class="basira-pill ok">✅ Dataset: loaded</span>'
     if dataset_ready
@@ -409,6 +427,8 @@ with tab_try:
                 )
             except TumorClassifierUnavailable as exc:
                 st.warning(str(exc))
+            except ModelCompatibilityError as exc:
+                st.error(str(exc))
 
 # ------------------------------------------------------------ Results tab
 with tab_results:

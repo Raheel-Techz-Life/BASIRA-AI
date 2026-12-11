@@ -16,3 +16,5 @@ cpp/basira
 cpp/basira.exe
 cpp/*.exe
 cpp/build/
+.vscode/
+streamlit_run.log
