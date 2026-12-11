@@ -87,12 +87,24 @@ st.markdown(
     /* Full-bleed the brain story: the only components.html iframe on this
        page is the brain visual, so target its element-container directly
        rather than a fragile nth-child index — it alone escapes the
-       1180px max-width / side padding to span true edge-to-edge. */
+       1180px max-width / side padding to span true edge-to-edge.
+       !important because Streamlit's own emotion-generated class
+       (.st-emotion-cache-xxxxx {{ width: 100%; }}) ties this rule on
+       specificity and wins on source order otherwise — confirmed by
+       inspecting computed styles directly, not guessed. Height is also
+       forced close to full-viewport here (this component only exists on
+       the brain/"Home" view, so nothing else shares this rule). */
     div[data-testid="stElementContainer"]:has(> iframe),
     .element-container:has(> iframe) {{
-        width: 100vw;
-        margin-left: calc(-50vw + 50%);
-        margin-right: calc(-50vw + 50%);
+        width: 100vw !important;
+        max-width: 100vw !important;
+        margin-left: calc(-50vw + 50%) !important;
+        margin-right: calc(-50vw + 50%) !important;
+        height: calc(100vh - 160px) !important;
+    }}
+    .element-container:has(> iframe) > iframe {{
+        width: 100% !important;
+        height: 100% !important;
     }}
 
     /* Top navbar: brand left, nav pills right */
@@ -441,7 +453,8 @@ def render_brain_story(height: int = 720) -> None:
     waves_js = json.dumps(BRAINWAVE_BANDS)
     n = len(BRAIN_STORY_STOPS)
     html = """
-    <div id="story-wrap" style="width:100%; height:__HEIGHT__px; position:relative; border-radius:0;
+    <style> html, body { margin:0; padding:0; height:100%; overflow:hidden; } </style>
+    <div id="story-wrap" style="width:100%; height:100%; position:relative; border-radius:0;
          overflow:hidden; font-family:'Space Grotesk',sans-serif;">
 
       <div id="story-wordmark" style="position:absolute; left:0; right:0; top:25%; bottom:25%; z-index:0;
@@ -797,20 +810,23 @@ dataset_pill = (
 )
 
 # ------------------------------------------------------------------- Navbar
-# Brand left, four nav links right. Clicking one switches which page's
+# Brand left (itself a button — click it to return to the full-page brain
+# view), four nav links right. Clicking any of them switches which page's
 # content renders below (session_state-driven) — only the active page's
 # Python block actually runs, so this is a real page switch, not several
-# tabs' content all sitting hidden in one page's DOM at once.
+# tabs' content all sitting hidden in one page's DOM at once. "Home" (the
+# brain) and the 4 content pages are mutually exclusive by design: the
+# brain never appears alongside page content, and no page content appears
+# on the brain view — exactly one or the other renders below the navbar.
 PAGES = ["Overview", "Try it", "Results & evaluation", "Documentation"]
 if "active_page" not in st.session_state:
-    st.session_state.active_page = "Overview"
+    st.session_state.active_page = "Home"
 
 nav_brand_col, *nav_link_cols = st.columns([2.4, 1, 0.8, 1.7, 1.3])
 with nav_brand_col:
-    st.markdown(
-        '<div class="basira-navbar"><span class="brand">🧠 Basira AI<span class="dot">.</span></span></div>',
-        unsafe_allow_html=True,
-    )
+    if st.button("🧠 Basira AI.", key="nav_home", type="tertiary"):
+        st.session_state.active_page = "Home"
+        st.rerun()
 for col, page in zip(nav_link_cols, PAGES):
     with col:
         is_active = st.session_state.active_page == page
@@ -818,13 +834,17 @@ for col, page in zip(nav_link_cols, PAGES):
             st.session_state.active_page = page
             st.rerun()
 
-# ------------------------------------------------------- Landing: brain story
-# The scroll-driven brain is the app's full-bleed front door — edge to edge,
-# first thing on the page. It now runs two distinct scroll passes over the
-# same 7 regions (anatomy, then tumor sites), a legend + EEG band reference
-# in the bottom-right, and a giant "BASIRA AI" wordmark behind the
-# semi-transparent model.
-render_brain_story(height=760)
+active_page = st.session_state.active_page
+
+if active_page == "Home":
+    # The brain IS the entire page here — no status pills, no disclaimer,
+    # no other page's content mixed in, per explicit instruction.
+    render_brain_story(height=760)
+    st.stop()
+
+# Every other page gets the same small status header (dataset/model status
+# + disclaimer) above its own content — intentionally absent from the
+# brain-only Home view above.
 st.markdown(
     f"""
     <div class="basira-pills" style="margin:0.8rem 0;">
@@ -836,8 +856,6 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
-
-active_page = st.session_state.active_page
 
 # Shared across multiple pages below (and the admin export section at the
 # bottom) — now that each page is a real conditional (only the active one
