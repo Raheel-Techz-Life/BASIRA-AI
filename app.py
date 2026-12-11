@@ -107,16 +107,17 @@ st.markdown(
         height: 100% !important;
     }}
 
-    /* Top navbar: brand left, nav pills right */
-    .basira-navbar {{
-        display: flex; align-items: center; justify-content: space-between;
-        padding: 0.3rem 0 0.6rem 0; margin-bottom: 0.2rem;
+    /* Top navbar: a solid dark bar behind brand + nav pills, so it reads as
+       distinct chrome rather than blending into the bright electric-blue
+       hero below it. .st-key-navbar is the stable class Streamlit
+       generates for st.container(key="navbar") — not a guessed selector. */
+    .st-key-navbar {{
+        background: rgba(2,6,14,0.94);
+        border: 1px solid rgba(47,217,255,0.16);
+        border-radius: 16px;
+        padding: 0.55rem 1rem 0.8rem 1rem;
+        margin-bottom: 0.4rem;
     }}
-    .basira-navbar .brand {{
-        font-size: 1.25rem; font-weight: 800; color: #EAFBFF; letter-spacing: -0.01em;
-    }}
-    .basira-navbar .brand .dot {{ color: {ACCENT}; }}
-    div.stButton > button.basira-nav-btn {{ background: transparent !important; }}
     div[data-testid="column"] div.stButton > button {{
         border-radius: 999px !important;
     }}
@@ -461,8 +462,9 @@ def render_brain_story(height: int = 720) -> None:
            display:flex; align-items:center; justify-content:center; pointer-events:none; overflow:hidden;">
         <div style="font-weight:800; letter-spacing:-0.02em; white-space:nowrap;
              font-size:clamp(48px, 13vw, 240px); line-height:1;
-             background:linear-gradient(90deg, rgba(47,217,255,0.24), rgba(143,233,255,0.08));
-             -webkit-background-clip:text; background-clip:text; color:transparent;">BASIRA AI</div>
+             background:linear-gradient(90deg, rgba(79,232,255,0.5), rgba(143,233,255,0.26));
+             -webkit-background-clip:text; background-clip:text; color:transparent;
+             filter:drop-shadow(0 0 28px rgba(47,217,255,0.22));">BASIRA AI</div>
       </div>
 
       <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:auto; cursor:grab;"></canvas>
@@ -499,10 +501,11 @@ def render_brain_story(height: int = 720) -> None:
              cursor:pointer; pointer-events:auto;">🔈 ambient tone: off</button>
       </div>
 
-      <div style="position:absolute; right:12px; bottom:20px; z-index:3; background:rgba(4,7,13,0.62);
-           border:1px solid rgba(47,217,255,0.25); border-radius:10px; padding:10px 12px; pointer-events:none; min-width:168px;">
+      <div id="story-legend-panel" style="position:absolute; right:12px; bottom:20px; top:220px; z-index:3; background:rgba(4,7,13,0.62);
+           border:1px solid rgba(47,217,255,0.25); border-radius:10px; padding:10px 12px 10px 12px; pointer-events:auto;
+           min-width:168px; max-width:200px; overflow-y:auto;">
         <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
-             color:#6fe0ff; text-transform:uppercase; margin-bottom:5px;">legend</div>
+             color:#6fe0ff; text-transform:uppercase; margin-bottom:5px; position:sticky; top:0;">legend</div>
         <div id="story-legend"></div>
         <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
              color:#6fe0ff; text-transform:uppercase; margin:9px 0 5px 0;">eeg brainwave bands (context only)</div>
@@ -546,10 +549,10 @@ def render_brain_story(height: int = 720) -> None:
         renderer.setSize(width, height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-        // The brain stays centered and still; the viewer drags to rotate
-        // it themselves (click + hold + move). enableZoom is off so the
-        // wheel is left entirely to the scroll-progress listener below,
-        // not fought over between dolly-zoom and story advancement.
+        // The camera stays fixed/centered; the viewer drags to orbit it
+        // themselves (click + hold + move). enableZoom is off so the wheel
+        // is left entirely to the scroll-progress listener below, not
+        // fought over between dolly-zoom and story advancement.
         const controls = new THREE.OrbitControls(camera, canvas);
         controls.target.set(0, 0, 0);
         controls.enableZoom = false;
@@ -557,8 +560,21 @@ def render_brain_story(height: int = 720) -> None:
         controls.enableDamping = true;
         controls.dampingFactor = 0.08;
         controls.rotateSpeed = 0.6;
-        canvas.addEventListener('pointerdown', () => { canvas.style.cursor = 'grabbing'; });
-        window.addEventListener('pointerup', () => { canvas.style.cursor = 'grab'; });
+
+        // Auto-rotate the MODEL ITSELF (not the camera) slowly around its
+        // own fixed center when the viewer isn't touching it, so it never
+        // drifts off-center — just spins in place. Dragging pauses it;
+        // it resumes a moment after release, not instantly (less jarring).
+        let autoRotate = true, resumeTimer = null;
+        controls.addEventListener('start', () => {
+            autoRotate = false;
+            canvas.style.cursor = 'grabbing';
+            if (resumeTimer) clearTimeout(resumeTimer);
+        });
+        controls.addEventListener('end', () => {
+            canvas.style.cursor = 'grab';
+            resumeTimer = setTimeout(() => { autoRotate = true; }, 1500);
+        });
 
         __BUILD_BRAIN_GROUP_FN__
 
@@ -685,10 +701,21 @@ def render_brain_story(height: int = 720) -> None:
         // Scroll (wheel) advances the story; it no longer relies on a real
         // scrollable div (which fought with OrbitControls for the pointer/
         // wheel on the same area) — a direct wheel listener on the whole
-        // component accumulates progress instead, clamped to [0, 1].
+        // component accumulates progress instead, clamped to [0, 1]. Two
+        // exemptions, both per explicit feedback: (1) scrolling over the
+        // legend/EEG panel lets that panel scroll itself normally instead
+        // of advancing the story; (2) once already at an end (progress 0
+        // or 1) and still scrolling further the same direction, the event
+        // is released (not preventDefault'd) so the underlying Streamlit
+        // page can scroll too, instead of trapping the wheel forever.
         let targetProgress = 0, progress = 0;
         const WHEEL_SENSITIVITY = 1 / 2400;
+        const legendPanel = document.getElementById('story-legend-panel');
         wrap.addEventListener('wheel', (e) => {
+            if (legendPanel.contains(e.target)) return;
+            const atStart = targetProgress <= 0 && e.deltaY < 0;
+            const atEnd = targetProgress >= 1 && e.deltaY > 0;
+            if (atStart || atEnd) return;
             e.preventDefault();
             targetProgress = Math.max(0, Math.min(1, targetProgress + e.deltaY * WHEEL_SENSITIVITY));
         }, { passive: false });
@@ -724,10 +751,10 @@ def render_brain_story(height: int = 720) -> None:
             const i1 = Math.min(N - 1, i0 + 1);
             const t = scaled - i0;
 
-            // The brain itself stays centered and still — scrolling only
-            // changes which marker/panel is active, never the camera or
-            // the model's own rotation. The viewer rotates it themselves
-            // via OrbitControls (click + drag).
+            // Scrolling only changes which marker/panel is active, never
+            // the camera position. The model keeps a slow, gentle spin
+            // around its own fixed center unless the viewer is dragging it.
+            if (autoRotate) { group.rotation.y += 0.0015; }
             controls.update();
 
             const r0 = i0 % REGION_COUNT, r1 = i1 % REGION_COUNT;
@@ -846,17 +873,18 @@ PAGES = ["Overview", "Try it", "Results & evaluation", "Documentation"]
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Home"
 
-nav_brand_col, *nav_link_cols = st.columns([2.4, 1, 0.8, 1.7, 1.3])
-with nav_brand_col:
-    if st.button("🧠 Basira AI.", key="nav_home", type="tertiary"):
-        st.session_state.active_page = "Home"
-        st.rerun()
-for col, page in zip(nav_link_cols, PAGES):
-    with col:
-        is_active = st.session_state.active_page == page
-        if st.button(("● " if is_active else "") + page, key=f"nav_{page}", use_container_width=True):
-            st.session_state.active_page = page
+with st.container(key="navbar"):
+    nav_brand_col, *nav_link_cols = st.columns([2.4, 1, 0.8, 1.7, 1.3])
+    with nav_brand_col:
+        if st.button("🧠 Basira AI.", key="nav_home", type="tertiary"):
+            st.session_state.active_page = "Home"
             st.rerun()
+    for col, page in zip(nav_link_cols, PAGES):
+        with col:
+            is_active = st.session_state.active_page == page
+            if st.button(("● " if is_active else "") + page, key=f"nav_{page}", use_container_width=True):
+                st.session_state.active_page = page
+                st.rerun()
 
 active_page = st.session_state.active_page
 
