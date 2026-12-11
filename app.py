@@ -131,26 +131,26 @@ st.markdown(
         border-radius: 999px !important;
     }}
 
-    /* Mobile: Streamlit's own columns wrap each nav item onto its own
-       full-width row below ~640px (5 stacked rows, pushing everything
-       else far down) rather than shrinking them side by side. Force the
-       row to stay horizontal and scroll instead — a compact, swipeable
-       pill strip, the normal mobile pattern for a nav bar. */
+    /* Mobile: stack the brand + 4 nav links into one link per row
+       instead of Streamlit's own default of wrapping each column onto
+       its own row at an inconsistent width (or the squeezed horizontal
+       strip tried before) — a plain vertical list is the most reliably
+       readable option on a narrow screen, full-width tap targets and
+       all link text always fully visible, no scrolling required. */
     @media (max-width: 900px) {{
+        .st-key-navbar::after {{ display: none; }}
         .st-key-navbar div[data-testid="stHorizontalBlock"] {{
+            flex-direction: column !important;
             flex-wrap: nowrap !important;
-            overflow-x: auto !important;
             gap: 0.4rem !important;
         }}
         .st-key-navbar div[data-testid="stColumn"] {{
-            flex: 0 0 auto !important;
-            width: auto !important;
+            width: 100% !important;
             min-width: 0 !important;
+            flex: 1 1 auto !important;
         }}
         .st-key-navbar div.stButton > button {{
-            padding: 0.3rem 0.7rem !important;
-            font-size: 0.82rem !important;
-            white-space: nowrap !important;
+            width: 100% !important;
         }}
     }}
 
