@@ -753,20 +753,18 @@ def render_brain_story(height: int = 720) -> None:
         // This component lives in an iframe whose own document has nothing
         // to scroll (html/body are overflow:hidden), so a wheel event over
         // it just gets swallowed by default — the real Streamlit page
-        // behind it never moves. Forward it to the parent page explicitly,
-        // except while the cursor is over the legend/EEG panel, which has
-        // its own overflow-y:auto and should scroll itself instead.
+        // behind it never moves without this. Streamlit's real scroll
+        // container is a specific element ([data-testid="stMain"]), not
+        // window/body/documentElement, found once (walking up through
+        // Streamlit Cloud's extra wrapping iframe if needed) and cached.
         //
-        // Streamlit's real scroll container is a specific element
-        // ([data-testid="stMain"]), not window/body/documentElement —
-        // window.parent.scrollBy() (tried first) silently does nothing,
-        // since the window-level scrolling element isn't what's actually
-        // scrollable in Streamlit's layout. Walk up through nested frames
-        // (Streamlit Cloud wraps the app in one more iframe than running
-        // locally) ONCE to find it, then cache that reference — re-running
-        // this walk on every single wheel tick (many per second during a
-        // scroll gesture) is what was making scrolling visibly stutter.
-        const legendPanelEl = document.getElementById('story-legend-panel');
+        // The wheel handler itself only accumulates a number — no DOM
+        // access at all — and the actual scrollTop write happens once per
+        // animation frame inside animate() below, not once per wheel tick
+        // (which can fire far faster than the screen can redraw). Writing
+        // scrollTop forces the browser to recompute layout, and doing that
+        // dozens of times within a single frame, on top of this component's
+        // own WebGL rendering, is what was making scrolling visibly stutter.
         let cachedMainEl = null;
         function getMainEl() {
             if (cachedMainEl && cachedMainEl.isConnected) return cachedMainEl;
@@ -781,24 +779,9 @@ def render_brain_story(height: int = 720) -> None:
             } catch (err) { /* cross-origin: nothing we can do */ }
             return null;
         }
-
-        // As the page scrolls, this whole iframe (legend included) moves
-        // with it, so a cursor that's NOT moving can drift off the legend
-        // mid-gesture — each wheel tick is still hit-tested correctly, but
-        // the result flips partway through what the viewer experiences as
-        // one continuous scroll. Locking the legend-or-page decision for
-        // the whole gesture (reset after a short pause) avoids that flip.
-        let wheelGestureIsLegend = null;
-        let wheelGestureResetTimer = null;
+        let pendingScrollDelta = 0;
         wrap.addEventListener('wheel', (e) => {
-            if (wheelGestureIsLegend === null) {
-                wheelGestureIsLegend = legendPanelEl.contains(e.target);
-            }
-            clearTimeout(wheelGestureResetTimer);
-            wheelGestureResetTimer = setTimeout(() => { wheelGestureIsLegend = null; }, 200);
-            if (wheelGestureIsLegend) return;
-            const main = getMainEl();
-            if (main) { main.scrollTop += e.deltaY; }
+            pendingScrollDelta += e.deltaY;
         }, { passive: true });
 
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
@@ -825,6 +808,14 @@ def render_brain_story(height: int = 720) -> None:
         markers.forEach((m) => { m.userData.scale = 1; });
         function animate() {
             requestAnimationFrame(animate);
+
+            // One scrollTop write per frame, not per wheel tick — see the
+            // long comment by pendingScrollDelta above for why.
+            if (pendingScrollDelta !== 0) {
+                const main = getMainEl();
+                if (main) { main.scrollTop += pendingScrollDelta; }
+                pendingScrollDelta = 0;
+            }
 
             // Prev/Next/legend-click set currentIndex directly (no more
             // scroll-driven progress); the model keeps a slow, gentle spin
