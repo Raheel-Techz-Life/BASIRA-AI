@@ -188,23 +188,55 @@ BRAINWAVE_BANDS = [
 ]
 
 
+# Approximate, schematic anchor points on the procedural mesh. These are
+# NOT real anatomical coordinates from any atlas — they're hand-placed to
+# roughly match where these lobes/structures sit on a generic brain shape,
+# purely so the hero visual can carry region labels. Said plainly in the
+# caption so nobody mistakes this for anatomically precise segmentation.
+BRAIN_REGIONS = [
+    ("Cerebrum", 0.3, 2.0, 0.9),
+    ("Cerebellum", -0.2, -1.3, -1.7),
+    ("Brainstem", 0.0, -2.1, 0.1),
+    ("Thalamus", 0.1, 0.1, 0.4),
+    ("Hippocampus", 1.7, -0.4, 0.5),
+    ("Amygdala", -1.6, -0.5, 0.6),
+]
+
+
 def render_brain_hero(height: int = 360) -> None:
     """A procedurally generated, interactive 3D brain visual.
 
     This is a stylized decorative visualization (a noise-displaced
-    icosahedron rendered as a glowing point/wireframe mesh) — NOT a real
-    patient scan or an anatomically precise brain model, and it plays no
-    role in the actual MRI pipeline. It exists purely as a visual
-    centerpiece. Drag or scroll with the mouse over it to rotate.
+    icosahedron rendered as a glowing point/wireframe mesh, with schematic
+    region labels tracked onto it) — NOT a real patient scan or an
+    anatomically precise segmentation, and it plays no role in the actual
+    MRI pipeline. It exists purely as a visual centerpiece. Drag or scroll
+    with the mouse over it to rotate. The FPS/node-count readout is a real,
+    live measurement of this render, not simulated data.
     """
+    regions_js = json.dumps(BRAIN_REGIONS)
     html = """
     <div id="basira-brain-wrap" style="width:100%; height:__HEIGHT__px; position:relative;
          border-radius:18px; overflow:hidden; border:1px solid rgba(47,217,255,0.28);
-         background: radial-gradient(ellipse at center, rgba(10,30,45,0.9), #04070D 75%);">
+         background: radial-gradient(ellipse at center, rgba(10,30,45,0.9), #04070D 75%);
+         font-family:'JetBrains Mono',monospace;">
       <canvas id="basira-brain-canvas" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
-      <div style="position:absolute; bottom:8px; left:14px; font-family:'JetBrains Mono',monospace;
-           font-size:10px; letter-spacing:0.08em; color:rgba(160,220,255,0.55); text-transform:uppercase;">
-        drag / scroll to rotate · stylized visualization, not a real scan
+      <div id="basira-labels" style="position:absolute; inset:0; pointer-events:none;"></div>
+
+      <div style="position:absolute; top:10px; right:12px; display:flex; flex-direction:column; gap:6px;">
+        <div style="background:rgba(4,7,13,0.55); border:1px solid rgba(47,217,255,0.3); border-radius:8px;
+             padding:5px 10px; font-size:10px; color:#9ff2ff; text-align:right;">
+          NODES <b id="basira-stat-nodes" style="color:#eafbff;">—</b>
+        </div>
+        <div style="background:rgba(4,7,13,0.55); border:1px solid rgba(47,217,255,0.3); border-radius:8px;
+             padding:5px 10px; font-size:10px; color:#9ff2ff; text-align:right;">
+          RENDER FPS <b id="basira-stat-fps" style="color:#eafbff;">—</b>
+        </div>
+      </div>
+
+      <div style="position:absolute; bottom:8px; left:14px; font-size:10px; letter-spacing:0.08em;
+           color:rgba(160,220,255,0.55); text-transform:uppercase;">
+        drag / scroll to rotate · schematic visualization, not a real scan or atlas
       </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -212,7 +244,9 @@ def render_brain_hero(height: int = 360) -> None:
     (function() {
         const wrap = document.getElementById('basira-brain-wrap');
         const canvas = document.getElementById('basira-brain-canvas');
+        const labelsLayer = document.getElementById('basira-labels');
         const width = wrap.clientWidth, height = wrap.clientHeight;
+        const REGIONS = __REGIONS__;
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
@@ -239,6 +273,7 @@ def render_brain_hero(height: int = 360) -> None:
             pos.setXYZ(i, displaced.x, displaced.y * 1.12, displaced.z * 0.92);
         }
         geo.computeVertexNormals();
+        document.getElementById('basira-stat-nodes').textContent = pos.count;
 
         const wireGeo = new THREE.WireframeGeometry(geo);
         const wireMat = new THREE.LineBasicMaterial({
@@ -266,6 +301,19 @@ def render_brain_hero(height: int = 360) -> None:
         });
         group.add(new THREE.Mesh(coreGeo, coreMat));
 
+        // Region label markers: small glowing dots + DOM labels, re-projected
+        // from 3D anchor points onto the 2D canvas every frame, so they
+        // genuinely track the mesh as it rotates/drags (not static text).
+        const labelEls = REGIONS.map(([name, x, y, z]) => {
+            const el = document.createElement('div');
+            el.style.cssText = "position:absolute; transform:translate(-50%,-100%); " +
+                "font-size:10.5px; color:#cdf6ff; white-space:nowrap; transition:opacity 0.15s; " +
+                "text-shadow:0 0 6px rgba(47,217,255,0.9), 0 0 2px #000;";
+            el.innerHTML = '<span style="color:#2fd9ff;">●</span> ' + name;
+            labelsLayer.appendChild(el);
+            return { el, anchor: new THREE.Vector3(x, y, z) };
+        });
+
         let autoRotate = 0.0022;
         let dragging = false, lastX = 0, lastY = 0;
         let velX = 0, velY = 0;
@@ -288,16 +336,45 @@ def render_brain_hero(height: int = 360) -> None:
             group.rotation.y += e.deltaY * 0.0016;
         }, { passive: false });
 
-        function animate() {
+        let lastFrameTime = performance.now(), fpsSmoothed = 60;
+        const fpsEl = document.getElementById('basira-stat-fps');
+        const worldPos = new THREE.Vector3();
+        const camDir = new THREE.Vector3();
+
+        function updateLabels() {
+            camera.getWorldDirection(camDir);
+            for (const { el, anchor } of labelEls) {
+                worldPos.copy(anchor).applyMatrix4(group.matrixWorld);
+                const toCam = camera.position.clone().sub(worldPos).normalize();
+                const facing = toCam.dot(worldPos.clone().sub(group.position).normalize());
+
+                const projected = worldPos.clone().project(camera);
+                const sx = (projected.x * 0.5 + 0.5) * width;
+                const sy = (-projected.y * 0.5 + 0.5) * height;
+                el.style.left = sx + 'px';
+                el.style.top = sy + 'px';
+                el.style.opacity = (projected.z < 1 && facing > -0.1) ? Math.min(1, 0.4 + facing) : 0;
+            }
+        }
+
+        function animate(now) {
             requestAnimationFrame(animate);
             if (!dragging) {
                 group.rotation.y += autoRotate;
                 velX *= 0.94; velY *= 0.94;
                 group.rotation.x += velX * 0.02;
             }
+            group.updateMatrixWorld();
+            updateLabels();
             renderer.render(scene, camera);
+
+            const dt = now - lastFrameTime; lastFrameTime = now;
+            if (dt > 0) {
+                fpsSmoothed = fpsSmoothed * 0.9 + (1000 / dt) * 0.1;
+                fpsEl.textContent = Math.round(fpsSmoothed);
+            }
         }
-        animate();
+        requestAnimationFrame(animate);
 
         window.addEventListener('resize', () => {
             const w = wrap.clientWidth, h = wrap.clientHeight;
@@ -306,7 +383,7 @@ def render_brain_hero(height: int = 360) -> None:
         });
     })();
     </script>
-    """.replace("__HEIGHT__", str(height))
+    """.replace("__HEIGHT__", str(height)).replace("__REGIONS__", regions_js)
     components.html(html, height=height + 10)
 
 
