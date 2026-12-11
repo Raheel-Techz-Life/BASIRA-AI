@@ -476,7 +476,7 @@ def render_brain_story(height: int = 720) -> None:
 
       <div id="story-panel" style="position:absolute; left:24px; bottom:28px; max-width:360px; z-index:3;
            background:rgba(4,7,13,0.68); border:1px solid rgba(47,217,255,0.3); border-radius:14px;
-           padding:16px 18px; pointer-events:none; backdrop-filter:blur(2px);">
+           padding:16px 18px; pointer-events:auto; backdrop-filter:blur(2px);">
         <div id="story-index" style="font-family:'JetBrains Mono',monospace; font-size:10px; color:#6fe0ff; letter-spacing:0.1em;"></div>
         <div id="story-name" style="font-size:1.4rem; font-weight:700; color:#eafbff; margin:2px 0 8px 0;"></div>
         <div id="story-fn" style="font-size:0.82rem; color:#b9ccda; margin-bottom:8px; line-height:1.4;"></div>
@@ -484,6 +484,14 @@ def render_brain_story(height: int = 720) -> None:
           <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#6fe0ff; margin-bottom:3px;">associated class in this project</div>
           <div id="story-class" style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:#4FE8A4; margin-bottom:6px;"></div>
           <div id="story-note" style="font-size:0.78rem; color:#9fb4c7; line-height:1.45;"></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <button id="story-prev-btn" style="flex:1; background:rgba(47,217,255,0.1); border:1px solid rgba(47,217,255,0.35);
+               color:#cfefff; border-radius:999px; padding:6px 10px; font-size:12px; font-family:'JetBrains Mono',monospace;
+               cursor:pointer; pointer-events:auto;">‹ Prev</button>
+          <button id="story-next-btn" style="flex:1; background:rgba(47,217,255,0.18); border:1px solid rgba(47,217,255,0.5);
+               color:#eafbff; border-radius:999px; padding:6px 10px; font-size:12px; font-family:'JetBrains Mono',monospace;
+               cursor:pointer; pointer-events:auto;">Next ›</button>
         </div>
       </div>
 
@@ -514,7 +522,7 @@ def render_brain_story(height: int = 720) -> None:
 
       <div id="story-model-status" style="position:absolute; top:10px; left:14px; z-index:3; font-family:'JetBrains Mono',monospace; font-size:10px;
            color:rgba(160,220,255,0.55); letter-spacing:0.08em; text-transform:uppercase; pointer-events:none;">
-        scroll inside this panel to explore · loading detailed brain model…
+        use ‹ Prev / Next › to explore · loading detailed brain model…
       </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -603,15 +611,15 @@ def render_brain_story(height: int = 720) -> None:
         swapMeshes(buildProceduralBrainMeshes().meshes);
 
         function loadModel(key, btnActive, btnInactive) {
-            statusEl.textContent = 'scroll inside this panel to explore · loading ' + GLB_MODELS[key].label + '…';
+            statusEl.textContent = 'use ‹ Prev / Next › to explore · loading ' + GLB_MODELS[key].label + '…';
             btnActive.style.background = 'rgba(47,217,255,0.18)'; btnActive.style.color = '#eafbff'; btnActive.style.borderColor = 'rgba(47,217,255,0.5)';
             btnInactive.style.background = 'rgba(4,7,13,0.6)'; btnInactive.style.color = '#9ff2ff'; btnInactive.style.borderColor = 'rgba(47,217,255,0.3)';
             loadGlbBrainMeshes(GLB_MODELS[key].url).then(({ meshes }) => {
                 swapMeshes(meshes);
-                statusEl.textContent = 'scroll inside this panel to explore · ' + GLB_MODELS[key].label + ' (not a real scan)';
+                statusEl.textContent = 'use ‹ Prev / Next › to explore · ' + GLB_MODELS[key].label + ' (not a real scan)';
             }).catch((err) => {
                 console.error('GLB load failed, keeping procedural fallback:', err);
-                statusEl.textContent = 'scroll inside this panel to explore · model failed to load, showing fallback visualization';
+                statusEl.textContent = 'use ‹ Prev / Next › to explore · model failed to load, showing fallback visualization';
             });
         }
         btnDetailed.addEventListener('click', () => loadModel('detailed', btnDetailed, btnTransparent));
@@ -660,11 +668,12 @@ def render_brain_story(height: int = 720) -> None:
         const phaseBannerEl = document.getElementById('story-phase-banner');
 
         const legendEl = document.getElementById('story-legend');
-        const legendRows = REGIONS.map((s) => {
+        const legendRows = REGIONS.map((s, j) => {
             const row = document.createElement('div');
-            row.style.cssText = "font-size:10.5px; padding:2px 0; white-space:nowrap; transition:opacity 0.15s;";
+            row.style.cssText = "font-size:10.5px; padding:2px 0; white-space:nowrap; transition:opacity 0.15s; cursor:pointer;";
             row.innerHTML = '<span style="color:#2fd9ff;">●</span> <span style="color:#dcefff;">' + s.name +
                 '</span> <span style="color:#6fa0b8; font-family:JetBrains Mono,monospace;">' + s.tumor_class + '</span>';
+            row.addEventListener('click', () => { goTo(currentIndex < REGION_COUNT ? j : j + REGION_COUNT); });
             legendEl.appendChild(row);
             return row;
         });
@@ -696,29 +705,23 @@ def render_brain_story(height: int = 720) -> None:
             }
             legendRows.forEach((row, j) => { row.style.opacity = j === regionIdx ? '1' : '0.45'; });
         }
-        setPanel(0);
 
-        // Scroll (wheel) advances the story; it no longer relies on a real
-        // scrollable div (which fought with OrbitControls for the pointer/
-        // wheel on the same area) — a direct wheel listener on the whole
-        // component accumulates progress instead, clamped to [0, 1]. Two
-        // exemptions, both per explicit feedback: (1) scrolling over the
-        // legend/EEG panel lets that panel scroll itself normally instead
-        // of advancing the story; (2) once already at an end (progress 0
-        // or 1) and still scrolling further the same direction, the event
-        // is released (not preventDefault'd) so the underlying Streamlit
-        // page can scroll too, instead of trapping the wheel forever.
-        let targetProgress = 0, progress = 0;
-        const WHEEL_SENSITIVITY = 1 / 2400;
-        const legendPanel = document.getElementById('story-legend-panel');
-        wrap.addEventListener('wheel', (e) => {
-            if (legendPanel.contains(e.target)) return;
-            const atStart = targetProgress <= 0 && e.deltaY < 0;
-            const atEnd = targetProgress >= 1 && e.deltaY > 0;
-            if (atStart || atEnd) return;
-            e.preventDefault();
-            targetProgress = Math.max(0, Math.min(1, targetProgress + e.deltaY * WHEEL_SENSITIVITY));
-        }, { passive: false });
+        // Explicit Prev/Next (and clicking a legend row) drive the story
+        // instead of capturing the mouse wheel — wheel-capture repeatedly
+        // caused real problems (fighting OrbitControls for the pointer,
+        // and trapping normal page scroll so content below the fold
+        // couldn't be reached), so the wheel is now left alone entirely:
+        // it always scrolls the actual Streamlit page, never this
+        // component. currentIndex is a plain integer; marker scale still
+        // animates smoothly frame-to-frame via a simple lerp in animate().
+        let currentIndex = 0;
+        function goTo(i) {
+            currentIndex = Math.max(0, Math.min(N - 1, i));
+            setPanel(currentIndex);
+        }
+        setPanel(0);
+        document.getElementById('story-prev-btn').addEventListener('click', () => goTo(currentIndex - 1));
+        document.getElementById('story-next-btn').addEventListener('click', () => goTo(currentIndex + 1));
 
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
         // by default; only starts after the listener explicitly clicks,
@@ -741,32 +744,22 @@ def render_brain_story(height: int = 720) -> None:
             soundBtn.textContent = soundOn ? '🔊 ambient tone: on' : '🔈 ambient tone: off';
         });
 
-        let lastIndex = -1;
+        markers.forEach((m) => { m.userData.scale = 1; });
         function animate() {
             requestAnimationFrame(animate);
-            progress += (targetProgress - progress) * 0.08;
 
-            const scaled = progress * (N - 1);
-            const i0 = Math.max(0, Math.min(N - 1, Math.floor(scaled)));
-            const i1 = Math.min(N - 1, i0 + 1);
-            const t = scaled - i0;
-
-            // Scrolling only changes which marker/panel is active, never
-            // the camera position. The model keeps a slow, gentle spin
+            // Prev/Next/legend-click set currentIndex directly (no more
+            // scroll-driven progress); the model keeps a slow, gentle spin
             // around its own fixed center unless the viewer is dragging it.
             if (autoRotate) { group.rotation.y += 0.0015; }
             controls.update();
 
-            const r0 = i0 % REGION_COUNT, r1 = i1 % REGION_COUNT;
+            const activeRegion = currentIndex % REGION_COUNT;
             markers.forEach((m, i) => {
-                const active = (i === r0) ? (1 - t) : (i === r1 ? t : 0);
-                const scale = 1 + active * 2.2;
-                m.scale.set(scale, scale, scale);
-                m.material.opacity = 0.35 + active * 0.65;
+                m.userData.scale += ((i === activeRegion ? 3.2 : 1) - m.userData.scale) * 0.15;
+                m.scale.setScalar(m.userData.scale);
+                m.material.opacity = 0.35 + (i === activeRegion ? 0.65 : 0);
             });
-
-            const nearestIndex = t < 0.5 ? i0 : i1;
-            if (nearestIndex !== lastIndex) { setPanel(nearestIndex); lastIndex = nearestIndex; }
 
             renderer.render(scene, camera);
         }
