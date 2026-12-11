@@ -193,9 +193,15 @@ BRAINWAVE_BANDS = [
 ]
 
 
-# Shared Three.js geometry builder used by the scrollytelling brain — a
-# single procedural, organic brain-like form (no
-# external 3D asset, no GLTF/OBJ download), rendered as a shaded solid with
+# Shared Three.js geometry builder used by the scrollytelling brain. The
+# default/primary visual is now one of two GLB brain scans the user
+# generated with Meshy AI (static/models/brain_detailed.glb and
+# brain_transparent.glb, switchable in the UI) — both ship as raw geometry
+# with no material/normals/colors of their own, so the same electric-blue,
+# semi-transparent material defined below is applied to whichever is
+# loaded. buildProceduralBrainMeshes() below (no external asset) is kept
+# only as the fallback shown instantly while a GLB is still downloading,
+# or if loading one fails. Rendered as a shaded solid with
 # a soft outer glow instead of a raw wireframe, because drawing every edge
 # of a low-poly icosahedron (the earlier approach) reads as a faceted
 # "geodesic dome," not a brain, however it's deformed. Shape choices:
@@ -207,7 +213,46 @@ BRAINWAVE_BANDS = [
 # anatomically precise reconstruction — said plainly in every caption that
 # uses it.
 BRAIN_GROUP_JS = r"""
-    function buildBrainGroup(scene) {
+    function addBrainLights(scene) {
+        scene.add(new THREE.AmbientLight(0x3a6a88, 0.9));
+        const key = new THREE.DirectionalLight(0x9ff2ff, 1.1);
+        key.position.set(3, 4, 5);
+        scene.add(key);
+    }
+
+    // Shared "electric blue, semi-transparent" look applied to any brain
+    // geometry — the procedural fallback and both uploaded GLB models all
+    // go through this so they read as one consistent visual style, not
+    // three different-looking objects.
+    function brainMeshesFromGeometry(geo) {
+        const solid = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
+            color: 0x0c3a52, emissive: 0x0a2d44, specular: 0x8fe9ff,
+            shininess: 48, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+        }));
+        const glow = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({
+            color: 0x2fd9ff, transparent: true, opacity: 0.12,
+            side: THREE.BackSide, blending: THREE.AdditiveBlending,
+        }));
+        glow.scale.set(1.045, 1.045, 1.045);
+        const points = new THREE.Points(geo, new THREE.PointsMaterial({
+            color: 0x9ff2ff, size: 0.02, transparent: true, opacity: 0.4,
+        }));
+        return [solid, glow, points];
+    }
+
+    // Procedural, organic brain-like form (no external 3D asset) — the
+    // always-available fallback, and the default before a GLB model
+    // finishes loading. Rendered as a shaded solid with a soft outer glow
+    // instead of a raw wireframe, because drawing every edge of a low-poly
+    // icosahedron (the earlier approach) reads as a faceted "geodesic
+    // dome," not a brain, however it's deformed. Shape choices: elongated
+    // front-to-back, narrowed side-to-side (very roughly matching a human
+    // brain's actual proportions), a carved central longitudinal fissure
+    // splitting the upper surface into two hemispheres, higher-frequency
+    // noise for small gyrus/sulcus-like bumps, and a flattened underside
+    // for the brainstem/cerebellum region. Still explicitly schematic, not
+    // an anatomically precise reconstruction.
+    function buildProceduralBrainMeshes() {
         const geo = new THREE.IcosahedronGeometry(2.3, 6);
         const posAttr = geo.attributes.position;
         const v = new THREE.Vector3();
@@ -228,31 +273,32 @@ BRAIN_GROUP_JS = r"""
             posAttr.setXYZ(i, d.x, d.y, d.z);
         }
         geo.computeVertexNormals();
+        return { meshes: brainMeshesFromGeometry(geo), pointCount: posAttr.count };
+    }
 
-        scene.add(new THREE.AmbientLight(0x3a6a88, 0.9));
-        const key = new THREE.DirectionalLight(0x9ff2ff, 1.1);
-        key.position.set(3, 4, 5);
-        scene.add(key);
-
-        const solid = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
-            color: 0x0c3a52, emissive: 0x0a2d44, specular: 0x8fe9ff,
-            shininess: 48, transparent: true, opacity: 0.62, side: THREE.DoubleSide,
-        }));
-
-        const glow = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({
-            color: 0x2fd9ff, transparent: true, opacity: 0.10,
-            side: THREE.BackSide, blending: THREE.AdditiveBlending,
-        }));
-        glow.scale.set(1.045, 1.045, 1.045);
-
-        const points = new THREE.Points(geo, new THREE.PointsMaterial({
-            color: 0x9ff2ff, size: 0.02, transparent: true, opacity: 0.45,
-        }));
-
-        const group = new THREE.Group();
-        group.add(solid); group.add(glow); group.add(points);
-        scene.add(group);
-        return { group, pointCount: posAttr.count };
+    // Loads one of the user-provided Meshy AI GLB brain scans, re-centers
+    // and uniformly scales it to match this scene (the source files have
+    // no materials/normals of their own — just raw geometry — so the same
+    // electric-blue, semi-transparent material above is applied here too,
+    // via computeVertexNormals() since the GLB ships position data only).
+    function loadGlbBrainMeshes(url) {
+        return new Promise((resolve, reject) => {
+            const loader = new THREE.GLTFLoader();
+            loader.load(url, (gltf) => {
+                let geo = null;
+                gltf.scene.traverse((child) => {
+                    if (child.isMesh && !geo) geo = child.geometry;
+                });
+                if (!geo) { reject(new Error('No mesh found in GLB')); return; }
+                geo.computeVertexNormals();
+                geo.center();
+                geo.computeBoundingSphere();
+                const scale = 2.3 / (geo.boundingSphere ? geo.boundingSphere.radius : 1);
+                geo.scale(scale, scale, scale);
+                let pointCount = geo.attributes.position.count;
+                resolve({ meshes: brainMeshesFromGeometry(geo), pointCount });
+            }, undefined, (err) => reject(err));
+        });
     }
 """
 
@@ -330,6 +376,15 @@ BRAIN_STORY_SECTIONS = [
 def render_brain_story(height: int = 640) -> None:
     """A self-contained scroll-driven story through schematic brain regions.
 
+    The 3D centerpiece is one of two GLB brain models (user-generated with
+    Meshy AI; see static/models/) tinted electric-blue and semi-transparent
+    via a shared Three.js material, switchable live with the two buttons in
+    the top-right. A procedurally generated placeholder shows instantly
+    while a model is still downloading (~4MB each). Region anchor points
+    are still hand-placed/schematic (neither GLB ships labeled sub-parts —
+    checked directly in their glTF JSON, each is a single unnamed mesh), so
+    this is a stylized visualization, not an anatomical atlas.
+
     Deliberately scrolls WITHIN its own internal container (not the outer
     Streamlit page) — a Streamlit component lives in a sandboxed iframe, so
     syncing to the real page scroll is unreliable across browsers. Scrolling
@@ -361,6 +416,14 @@ def render_brain_story(height: int = 640) -> None:
       </div>
 
       <div style="position:absolute; top:10px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+        <div style="display:flex; gap:6px;">
+          <button id="story-model-detailed" class="story-model-btn" style="background:rgba(47,217,255,0.18); border:1px solid rgba(47,217,255,0.5);
+               color:#eafbff; border-radius:999px; padding:5px 10px; font-size:10.5px; font-family:'JetBrains Mono',monospace;
+               cursor:pointer; pointer-events:auto;">Detailed model</button>
+          <button id="story-model-transparent" class="story-model-btn" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.3);
+               color:#9ff2ff; border-radius:999px; padding:5px 10px; font-size:10.5px; font-family:'JetBrains Mono',monospace;
+               cursor:pointer; pointer-events:auto;">Transparent model</button>
+        </div>
         <button id="story-sound-btn" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.3);
              color:#9ff2ff; border-radius:999px; padding:5px 12px; font-size:11px; font-family:'JetBrains Mono',monospace;
              cursor:pointer; pointer-events:auto;">🔈 ambient tone: off</button>
@@ -370,12 +433,13 @@ def render_brain_story(height: int = 640) -> None:
                color:#6fe0ff; text-transform:uppercase; margin-bottom:5px;">legend</div>
         </div>
       </div>
-      <div style="position:absolute; top:10px; left:14px; font-family:'JetBrains Mono',monospace; font-size:10px;
+      <div id="story-model-status" style="position:absolute; top:10px; left:14px; font-family:'JetBrains Mono',monospace; font-size:10px;
            color:rgba(160,220,255,0.55); letter-spacing:0.08em; text-transform:uppercase; pointer-events:none;">
-        scroll inside this panel to explore
+        scroll inside this panel to explore · loading detailed brain model…
       </div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
     <script>
     (function() {
         const SECTIONS = __SECTIONS__;
@@ -410,7 +474,45 @@ def render_brain_story(height: int = 640) -> None:
 
         __BUILD_BRAIN_GROUP_FN__
 
-        const { group } = buildBrainGroup(scene);
+        addBrainLights(scene);
+        const group = new THREE.Group();
+        scene.add(group);
+
+        const GLB_MODELS = {
+            detailed: { url: '/app/static/models/brain_detailed.glb', label: 'Detailed brain model (Meshy AI)' },
+            transparent: { url: '/app/static/models/brain_transparent.glb', label: 'Transparent brain model (Meshy AI)' },
+        };
+        let currentMeshes = [];
+        const statusEl = document.getElementById('story-model-status');
+        const btnDetailed = document.getElementById('story-model-detailed');
+        const btnTransparent = document.getElementById('story-model-transparent');
+
+        function swapMeshes(newMeshes) {
+            currentMeshes.forEach((m) => group.remove(m));
+            currentMeshes = newMeshes;
+            newMeshes.forEach((m) => group.add(m));
+        }
+
+        // Show the procedural brain immediately (no load time), then
+        // replace it with the real Meshy AI scan once it finishes loading
+        // — so the page never shows an empty box while a 4MB+ GLB fetches.
+        swapMeshes(buildProceduralBrainMeshes().meshes);
+
+        function loadModel(key, btnActive, btnInactive) {
+            statusEl.textContent = 'scroll inside this panel to explore · loading ' + GLB_MODELS[key].label + '…';
+            btnActive.style.background = 'rgba(47,217,255,0.18)'; btnActive.style.color = '#eafbff'; btnActive.style.borderColor = 'rgba(47,217,255,0.5)';
+            btnInactive.style.background = 'rgba(4,7,13,0.6)'; btnInactive.style.color = '#9ff2ff'; btnInactive.style.borderColor = 'rgba(47,217,255,0.3)';
+            loadGlbBrainMeshes(GLB_MODELS[key].url).then(({ meshes }) => {
+                swapMeshes(meshes);
+                statusEl.textContent = 'scroll inside this panel to explore · ' + GLB_MODELS[key].label + ' (not a real scan)';
+            }).catch((err) => {
+                console.error('GLB load failed, keeping procedural fallback:', err);
+                statusEl.textContent = 'scroll inside this panel to explore · model failed to load, showing fallback visualization';
+            });
+        }
+        btnDetailed.addEventListener('click', () => loadModel('detailed', btnDetailed, btnTransparent));
+        btnTransparent.addEventListener('click', () => loadModel('transparent', btnTransparent, btnDetailed));
+        loadModel('detailed', btnDetailed, btnTransparent);
 
         // Glowing marker dots at each region anchor; the active one pulses
         // bigger/brighter. depthTest:false keeps them visible even when
