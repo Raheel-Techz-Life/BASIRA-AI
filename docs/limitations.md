@@ -16,8 +16,20 @@
 
 A separate, additional experiment: an IsolationForest trained **only** on
 normal-brain features extracted from the public IXI dataset
-(https://brain-development.org/ixi-dataset/, ~600 healthy T1 volumes, no
-tumor cases at all).
+(https://brain-development.org/ixi-dataset/, healthy T1 volumes, no tumor
+cases at all).
+
+**Actual training run (2026-12-11):** the IXI-T1.tar download did not fully
+complete before the deadline (~80% of ~4.8GB, network-limited). Because tar
+is an uncompressed, sequential format, every file written before the cutoff
+is still a complete, valid volume, so training proceeded on the **465
+complete subject volumes** that had already downloaded (1,392 extracted
+slices) rather than waiting further — a deliberate, documented choice, not
+a hidden shortcut. Sanity-checked on 60 further held-out normal IXI slices
+the model never trained on: **3/60 (5%) flagged as anomalous**, in line
+with the default `contamination="auto"` setting — i.e. the model isn't
+degenerate (flagging everything or nothing), though this is a sanity check
+on normal data only, not a validated detection rate (see point 2 below).
 
 1. **It has never seen a tumor image.** Because IXI contains no tumor
    cases, this model cannot learn what a tumor looks like — it can only

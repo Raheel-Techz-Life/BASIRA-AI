@@ -1,0 +1,23 @@
+{
+  "model_name": "isolation_forest_ixi_normal_only",
+  "feature_names": [
+    "intensity_mean",
+    "intensity_std",
+    "intensity_p10",
+    "intensity_p50",
+    "intensity_p90",
+    "glcm_contrast",
+    "glcm_homogeneity",
+    "glcm_energy",
+    "glcm_correlation",
+    "foreground_area_fraction",
+    "centroid_offset_x",
+    "centroid_offset_y"
+  ],
+  "training_source": "IXI (normal-brain-only T1 volumes, no tumor cases)",
+  "n_training_slices": 1392,
+  "contamination": "auto",
+  "scikit_learn_version": "1.9.1",
+  "evaluated_against_labeled_tumor_data": false,
+  "NOTE": "Trained ONLY on normal brains. Has never seen a tumor image. Flags deviation from the IXI normal-feature distribution, not a diagnosis of any specific tumor type \u2014 see this file's module docstring and docs/limitations.md before presenting a result from this model as a validated detector."
+}

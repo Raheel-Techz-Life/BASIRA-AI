@@ -5,6 +5,8 @@ __pycache__/
 .pytest_tmp/
 data/raw/
 data/processed/
+data/ixi_raw/
+ixi_download.log
 models/checkpoints/*.joblib
 models/checkpoints/*.pt
 models/checkpoints/_tmp_upload.png
