@@ -123,6 +123,29 @@ st.markdown(
         border-radius: 999px !important;
     }}
 
+    /* Mobile: Streamlit's own columns wrap each nav item onto its own
+       full-width row below ~640px (5 stacked rows, pushing everything
+       else far down) rather than shrinking them side by side. Force the
+       row to stay horizontal and scroll instead — a compact, swipeable
+       pill strip, the normal mobile pattern for a nav bar. */
+    @media (max-width: 640px) {{
+        .st-key-navbar div[data-testid="stHorizontalBlock"] {{
+            flex-wrap: nowrap !important;
+            overflow-x: auto !important;
+            gap: 0.4rem !important;
+        }}
+        .st-key-navbar div[data-testid="column"] {{
+            flex: 0 0 auto !important;
+            width: auto !important;
+            min-width: 0 !important;
+        }}
+        .st-key-navbar div.stButton > button {{
+            padding: 0.3rem 0.7rem !important;
+            font-size: 0.82rem !important;
+            white-space: nowrap !important;
+        }}
+    }}
+
     .basira-hero {{
         padding: 1.8rem 2.1rem;
         border-radius: 18px;
@@ -159,6 +182,14 @@ st.markdown(
     }}
     .basira-pill.ok {{ color: #4FE8A4; border-color: rgba(79,232,164,0.4); background: rgba(79,232,164,0.08); }}
     .basira-pill.warn {{ color: #FF8B7A; border-color: rgba(255,139,122,0.35); background: rgba(255,139,122,0.07); }}
+
+    /* A status pill's text is long enough on its own (e.g. "IXI anomaly
+       detector: trained (1392 normal-brain slices)") that nowrap makes
+       it run off a narrow screen instead of wrapping to the next line
+       within the pill, the one thing nowrap can't do across flex items. */
+    @media (max-width: 480px) {{
+        .basira-pill {{ white-space: normal !important; }}
+    }}
     .basira-pill.info {{ color: {ACCENT}; border-color: {ACCENT_BORDER}; background: {ACCENT_SOFT}; }}
 
     .basira-disclaimer {{
@@ -481,7 +512,37 @@ def render_brain_story(height: int = 720) -> None:
     waves_js = json.dumps(BRAINWAVE_BANDS)
     n = len(BRAIN_STORY_STOPS)
     html = """
-    <style> html, body { margin:0; padding:0; height:100%; overflow:hidden; } </style>
+    <style>
+      html, body { margin:0; padding:0; height:100%; overflow:hidden; }
+
+      /* Mobile: every control below is absolutely positioned for the
+         desktop layout (status text left, phase banner centered, model
+         buttons top-right, legend a wide box on the right) — all of
+         which collide into an unreadable pile-up once the iframe itself
+         is only ~375px wide, since nothing was shrinking or moving out
+         of each other's way. Reflow into non-overlapping bands instead:
+         model-switch + sound buttons own the very top strip, the phase
+         banner sits in its own row below them, the legend becomes a
+         slim strip pinned high enough to clear the bottom info panel. */
+      /* All of these elements set their default position/size inline
+         (style="..."), which otherwise always beats a stylesheet rule
+         regardless of selector — !important is required here to
+         actually override them, not stylistic preference. */
+      @media (max-width: 480px) {
+        #story-model-status { display: none !important; }
+        #story-phase-banner { top: 58px !important; font-size: 9px !important; padding: 4px 10px !important; }
+        .story-model-btn { font-size: 9px !important; padding: 4px 7px !important; }
+        #story-sound-btn { font-size: 9px !important; padding: 4px 8px !important; }
+        #story-legend-panel {
+          top: 96px !important; bottom: auto !important; max-height: 150px !important;
+          min-width: 0 !important; width: 116px !important; max-width: 116px !important;
+          padding: 7px 8px !important; font-size: 9px !important;
+        }
+        #story-legend-panel div { font-size: 9px !important; }
+        #story-panel { left: 10px !important; right: 10px !important; max-width: none !important; bottom: 10px !important; padding: 12px 14px !important; }
+        #story-name { font-size: 1.1rem !important; }
+      }
+    </style>
     <div id="story-wrap" style="width:100%; height:100%; position:relative; border-radius:0;
          overflow:hidden; font-family:'Space Grotesk',sans-serif;">
 
