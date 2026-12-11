@@ -750,6 +750,18 @@ def render_brain_story(height: int = 720) -> None:
         document.getElementById('story-prev-btn').addEventListener('click', () => goTo(currentIndex - 1));
         document.getElementById('story-next-btn').addEventListener('click', () => goTo(currentIndex + 1));
 
+        // This component lives in an iframe whose own document has nothing
+        // to scroll (html/body are overflow:hidden), so a wheel event over
+        // it just gets swallowed by default — the real Streamlit page
+        // behind it never moves. Forward it to the parent page explicitly,
+        // except while the cursor is over the legend/EEG panel, which has
+        // its own overflow-y:auto and should scroll itself instead.
+        const legendPanelEl = document.getElementById('story-legend-panel');
+        wrap.addEventListener('wheel', (e) => {
+            if (legendPanelEl.contains(e.target)) return;
+            try { window.parent.scrollBy({ top: e.deltaY, left: 0 }); } catch (err) { /* cross-origin fallback: no-op */ }
+        }, { passive: true });
+
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
         // by default; only starts after the listener explicitly clicks,
         // consistent with browser autoplay rules and good manners.
@@ -847,7 +859,6 @@ except ModelCompatibilityError as exc:
     app_metadata = None
     model_compatibility_error = str(exc)
 
-dataset_ready = BRAIN_TUMOR_MRI_DIR.exists()
 model_pill = (
     f'<span class="basira-pill ok">✅ Classifier: {app_metadata["model_name"]} (Kaggle)</span>'
     if model_available
@@ -859,17 +870,6 @@ model_pill = (
 )
 if model_compatibility_error:
     st.warning(model_compatibility_error)
-
-# "Dataset" here means specifically the Kaggle Brain Tumor MRI dataset used
-# to train/evaluate the main classifier above — a separate thing from the
-# IXI dataset, which trains the one-class anomaly detector below. Two
-# different models, two different datasets; labeled explicitly so the two
-# don't get conflated with each other.
-dataset_pill = (
-    '<span class="basira-pill ok">✅ Kaggle tumor dataset: loaded</span>'
-    if dataset_ready
-    else '<span class="basira-pill warn">⚠️ Kaggle tumor dataset: missing locally</span>'
-)
 
 try:
     _, _ = load_anomaly_model()
@@ -924,7 +924,6 @@ st.markdown(
     <div class="basira-pills" style="margin:0.8rem 0;">
         {anomaly_pill}
         {model_pill}
-        {dataset_pill}
         <span class="basira-pill info">🔵 Future scope: more problems, next semester</span>
     </div>
     <div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>
@@ -1018,20 +1017,27 @@ if active_page == "Try it":
 
     sample_cols = st.columns(len(BRAIN_TUMOR_CLASSES))
     for col, cls in zip(sample_cols, BRAIN_TUMOR_CLASSES):
+        # One real image per class is bundled directly in the repo
+        # (assets/samples/) so this always works — including on a
+        # deployment where the full Kaggle dataset (gitignored, ~165MB)
+        # was never present in the first place. Falls back to the full
+        # local Testing split, if present, only for incidental variety.
+        bundled_path = PROJECT_ROOT / "assets" / "samples" / f"{cls}.jpg"
         sample_dir = BRAIN_TUMOR_MRI_DIR / "Testing" / cls
+        sample_path = bundled_path if bundled_path.exists() else None
+        if sample_path is None and sample_dir.exists():
+            sample_files = sorted(sample_dir.iterdir())
+            sample_path = sample_files[0] if sample_files else None
         with col:
-            if sample_dir.exists():
-                sample_files = sorted(sample_dir.iterdir())
-                if sample_files:
-                    sample_path = sample_files[0]
-                    st.markdown(f'<div class="sample-card">', unsafe_allow_html=True)
-                    st.image(str(sample_path), caption=cls, use_container_width=True)
-                    if st.button(f"Use this", key=f"sample_{cls}"):
-                        st.session_state.active_image_bytes = sample_path.read_bytes()
-                        st.session_state.active_image_source = f"sample ({cls})"
-                    st.markdown("</div>", unsafe_allow_html=True)
+            if sample_path is not None:
+                st.markdown(f'<div class="sample-card">', unsafe_allow_html=True)
+                st.image(str(sample_path), caption=cls, use_container_width=True)
+                if st.button(f"Use this", key=f"sample_{cls}"):
+                    st.session_state.active_image_bytes = sample_path.read_bytes()
+                    st.session_state.active_image_source = f"sample ({cls})"
+                st.markdown("</div>", unsafe_allow_html=True)
             else:
-                st.caption("Dataset not found")
+                st.caption("Sample not found")
 
     st.markdown("---")
     st.subheader("Or upload your own")
