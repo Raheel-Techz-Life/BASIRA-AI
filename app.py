@@ -265,45 +265,24 @@ BRAIN_GROUP_JS = r"""
         scene.add(key);
     }
 
-    // Caps how many point sprites the dotted overlay ever draws, by
-    // sampling a stride of the real geometry rather than one sprite per
-    // vertex. The two real GLB scans have 115k-127k vertices each — one
-    // transparent, alpha-blended point sprite per vertex is enormously
-    // expensive to composite every frame (no early-z rejection, heavy
-    // overdraw), and was the dominant cost behind reported lag/stutter.
-    // The procedural fallback is far lighter and usually needs no capping.
-    const MAX_POINT_SPRITES = 6000;
-    function decimatedPointsGeometry(geo) {
-        const src = geo.attributes.position;
-        if (src.count <= MAX_POINT_SPRITES) return geo;
-        const stride = Math.ceil(src.count / MAX_POINT_SPRITES);
-        const kept = Math.ceil(src.count / stride);
-        const out = new Float32Array(kept * 3);
-        let w = 0;
-        for (let i = 0; i < src.count; i += stride) {
-            out[w++] = src.getX(i); out[w++] = src.getY(i); out[w++] = src.getZ(i);
-        }
-        const sampled = new THREE.BufferGeometry();
-        sampled.setAttribute('position', new THREE.BufferAttribute(out, 3));
-        return sampled;
-    }
-
     // Shared "electric blue, semi-transparent" look applied to any brain
     // geometry — the procedural fallback and both uploaded GLB models all
     // go through this so they read as one consistent visual style, not
-    // three different-looking objects. No separate glow shell anymore —
-    // it was a second full-density mesh drawn every frame purely for a
-    // subtle outer-rim effect, doubling the GPU cost of whichever of the
-    // two already-heavy GLB scans was active for very little visual gain.
+    // three different-looking objects.
     function brainMeshesFromGeometry(geo) {
         const solid = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
             color: 0x0c3a52, emissive: 0x0a2d44, specular: 0x8fe9ff,
             shininess: 48, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
         }));
-        const points = new THREE.Points(decimatedPointsGeometry(geo), new THREE.PointsMaterial({
-            color: 0x9ff2ff, size: 0.022, transparent: true, opacity: 0.45,
+        const glow = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({
+            color: 0x2fd9ff, transparent: true, opacity: 0.12,
+            side: THREE.BackSide, blending: THREE.AdditiveBlending,
         }));
-        return [solid, points];
+        glow.scale.set(1.045, 1.045, 1.045);
+        const points = new THREE.Points(geo, new THREE.PointsMaterial({
+            color: 0x9ff2ff, size: 0.02, transparent: true, opacity: 0.4,
+        }));
+        return [solid, glow, points];
     }
 
     // Procedural, organic brain-like form (no external 3D asset) — the
@@ -319,9 +298,7 @@ BRAIN_GROUP_JS = r"""
     // for the brainstem/cerebellum region. Still explicitly schematic, not
     // an anatomically precise reconstruction.
     function buildProceduralBrainMeshes() {
-        // detail 4 (2,562 vertices) instead of 6 (40,962) — still reads as
-        // smoothly organic at this visual scale, far cheaper to animate.
-        const geo = new THREE.IcosahedronGeometry(2.3, 4);
+        const geo = new THREE.IcosahedronGeometry(2.3, 6);
         const posAttr = geo.attributes.position;
         const v = new THREE.Vector3();
         for (let i = 0; i < posAttr.count; i++) {
