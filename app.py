@@ -392,6 +392,285 @@ def render_brain_hero(height: int = 360) -> None:
     components.html(html, height=height + 10)
 
 
+# Scroll-driven "explore the brain" story. Each entry: schematic anchor
+# point (same style/caveat as BRAIN_REGIONS — hand-placed, not an atlas),
+# a one-line function blurb, and which of this project's ACTUAL 4 trained
+# classes (BRAIN_TUMOR_CLASSES) is most associated with that region, so the
+# story connects back to the real classifier rather than being pure
+# decoration. Brainstem/cerebellum tumors are real and serious (including
+# pediatric brainstem glioma) — described factually, not dramatized.
+BRAIN_STORY_SECTIONS = [
+    {
+        "name": "Cerebrum",
+        "anchor": (0.3, 2.0, 0.9),
+        "function": "The outer, folded cortex — reasoning, movement, sensation, language.",
+        "tumor_class": "glioma",
+        "tumor_note": "The single most common site for gliomas and meningiomas in adults — "
+                       "most of this project's training images come from this region.",
+    },
+    {
+        "name": "Thalamus",
+        "anchor": (0.1, 0.1, 0.4),
+        "function": "A deep relay station — routes almost all sensory signals to the cortex.",
+        "tumor_class": "glioma",
+        "tumor_note": "Thalamic gliomas sit deep in the brain, often in children, and are "
+                       "notoriously hard to reach surgically because of what surrounds them.",
+    },
+    {
+        "name": "Hippocampus",
+        "anchor": (1.7, -0.4, 0.5),
+        "function": "Part of the temporal lobe — forms new long-term memories.",
+        "tumor_class": "glioma",
+        "tumor_note": "Temporal-lobe gliomas near here often first show up as seizures, "
+                       "before any memory symptom appears.",
+    },
+    {
+        "name": "Amygdala",
+        "anchor": (-1.6, -0.5, 0.6),
+        "function": "Also temporal lobe — processes fear and emotional response.",
+        "tumor_class": "meningioma",
+        "tumor_note": "Meningiomas grow from the meninges (the brain's outer membrane), so "
+                       "they commonly press in on temporal-lobe structures like this from outside.",
+    },
+    {
+        "name": "Pituitary gland",
+        "anchor": (0.0, -0.9, 1.6),
+        "function": "A pea-sized gland at the base of the brain — controls hormone release.",
+        "tumor_class": "pituitary",
+        "tumor_note": "Pituitary adenomas are usually benign and grow slowly, but can disrupt "
+                       "hormones or press on the nearby optic nerves. This is the third of the "
+                       "project's four trained classes.",
+    },
+    {
+        "name": "Brainstem",
+        "anchor": (0.0, -2.1, 0.1),
+        "function": "Controls breathing, heart rate, and consciousness itself.",
+        "tumor_class": "glioma",
+        "tumor_note": "Brainstem gliomas are a well-known pediatric case: because of their "
+                       "location, they're treated very differently from a cortical glioma — "
+                       "location, not just tumor type, changes everything about prognosis.",
+    },
+    {
+        "name": "Cerebellum",
+        "anchor": (-0.2, -1.3, -1.7),
+        "function": "Coordinates balance, posture, and fine motor movement.",
+        "tumor_class": "glioma",
+        "tumor_note": "Medulloblastoma, the most common childhood brain tumor, typically "
+                       "starts here — a reminder that tumor type distribution shifts a lot "
+                       "between pediatric and adult patients.",
+    },
+]
+
+
+def render_brain_story(height: int = 640) -> None:
+    """A self-contained scroll-driven story through schematic brain regions.
+
+    Deliberately scrolls WITHIN its own internal container (not the outer
+    Streamlit page) — a Streamlit component lives in a sandboxed iframe, so
+    syncing to the real page scroll is unreliable across browsers. Scrolling
+    inside this box instead sidesteps that entirely while still giving the
+    "unrolling story" feel: scroll down, the camera glides to the next
+    brain region, with real anatomy/tumor-type notes crossfading in.
+    Ambient tone is a procedurally generated Web Audio hum (no external
+    audio file), off by default, toggled by the listener themselves.
+    """
+    sections_js = json.dumps(BRAIN_STORY_SECTIONS)
+    n = len(BRAIN_STORY_SECTIONS)
+    html = """
+    <div id="story-wrap" style="width:100%; height:__HEIGHT__px; position:relative; border-radius:18px;
+         overflow:hidden; border:1px solid rgba(47,217,255,0.28); font-family:'Space Grotesk',sans-serif;">
+      <div id="story-scroll" style="width:100%; height:100%; overflow-y:scroll; position:relative; scroll-behavior:smooth;">
+        <div id="story-spacer" style="width:1px;"></div>
+      </div>
+      <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
+
+      <div id="story-panel" style="position:absolute; left:24px; bottom:28px; max-width:360px;
+           background:rgba(4,7,13,0.68); border:1px solid rgba(47,217,255,0.3); border-radius:14px;
+           padding:16px 18px; pointer-events:none; backdrop-filter:blur(2px);">
+        <div id="story-index" style="font-family:'JetBrains Mono',monospace; font-size:10px; color:#6fe0ff; letter-spacing:0.1em;"></div>
+        <div id="story-name" style="font-size:1.4rem; font-weight:700; color:#eafbff; margin:2px 0 8px 0;"></div>
+        <div id="story-fn" style="font-size:0.82rem; color:#b9ccda; margin-bottom:8px; line-height:1.4;"></div>
+        <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#6fe0ff; margin-bottom:3px;">associated class in this project</div>
+        <div id="story-class" style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:#4FE8A4; margin-bottom:6px;"></div>
+        <div id="story-note" style="font-size:0.78rem; color:#9fb4c7; line-height:1.45;"></div>
+      </div>
+
+      <div style="position:absolute; top:10px; right:12px; display:flex; gap:8px; pointer-events:auto;">
+        <button id="story-sound-btn" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.3);
+             color:#9ff2ff; border-radius:999px; padding:5px 12px; font-size:11px; font-family:'JetBrains Mono',monospace;
+             cursor:pointer;">🔈 ambient tone: off</button>
+      </div>
+      <div style="position:absolute; top:10px; left:14px; font-family:'JetBrains Mono',monospace; font-size:10px;
+           color:rgba(160,220,255,0.55); letter-spacing:0.08em; text-transform:uppercase; pointer-events:none;">
+        scroll inside this panel to explore
+      </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+    (function() {
+        const SECTIONS = __SECTIONS__;
+        const N = SECTIONS.length;
+        const wrap = document.getElementById('story-wrap');
+        const scrollEl = document.getElementById('story-scroll');
+        const spacer = document.getElementById('story-spacer');
+        const canvas = document.getElementById('story-canvas');
+        // Streamlit sizes this component's enclosing <iframe> itself on a
+        // short delay after the srcdoc first loads, so wrap.clientWidth/
+        // Height can briefly read 0 on first execution. Fall back to the
+        // declared __HEIGHT__ px immediately, then re-measure once layout
+        // settles so the real scrollable spacer is never left at 0 (which
+        // would make the whole story un-scrollable).
+        const fallbackHeight = __HEIGHT__;
+        let width = wrap.clientWidth || 640, height = wrap.clientHeight || fallbackHeight;
+        spacer.style.height = (height * (N + 1)) + 'px';
+
+        function sizeSpacer() {
+            width = wrap.clientWidth || width;
+            height = wrap.clientHeight || height;
+            spacer.style.height = (height * (N + 1)) + 'px';
+            renderer.setSize(width, height);
+            camera.aspect = width / height; camera.updateProjectionMatrix();
+        }
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const geo = new THREE.IcosahedronGeometry(2.4, 5);
+        const pos = geo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i);
+            const n2 = v.clone().normalize();
+            const noise = Math.sin(n2.x * 6.7 + n2.y * 3.0) * 0.18
+                        + Math.sin(n2.y * 7.3 + n2.z * 4.1) * 0.14
+                        + Math.sin(n2.z * 5.4 + n2.x * 2.3) * 0.16;
+            const d = v.clone().addScaledVector(n2, noise);
+            pos.setXYZ(i, d.x, d.y * 1.12, d.z * 0.92);
+        }
+        geo.computeVertexNormals();
+
+        const wireMesh = new THREE.LineSegments(
+            new THREE.WireframeGeometry(geo),
+            new THREE.LineBasicMaterial({ color: 0x2fd9ff, transparent: true, opacity: 0.32 })
+        );
+        const points = new THREE.Points(
+            geo, new THREE.PointsMaterial({ color: 0x9ff2ff, size: 0.026, transparent: true, opacity: 0.85 })
+        );
+        const group = new THREE.Group();
+        group.add(wireMesh); group.add(points);
+        scene.add(group);
+
+        // Glowing marker dots at each region anchor; the active one pulses bigger/brighter.
+        const markers = SECTIONS.map(() => {
+            const m = new THREE.Mesh(
+                new THREE.SphereGeometry(0.07, 12, 12),
+                new THREE.MeshBasicMaterial({ color: 0x4fe8ff, transparent: true, opacity: 0.85 })
+            );
+            group.add(m);
+            return m;
+        });
+        SECTIONS.forEach((s, i) => markers[i].position.set(...s.anchor));
+
+        const panelEls = {
+            index: document.getElementById('story-index'),
+            name: document.getElementById('story-name'),
+            fn: document.getElementById('story-fn'),
+            cls: document.getElementById('story-class'),
+            note: document.getElementById('story-note'),
+        };
+
+        function setPanel(i) {
+            const s = SECTIONS[i];
+            panelEls.index.textContent = 'REGION ' + (i + 1) + ' / ' + N;
+            panelEls.name.textContent = s.name;
+            panelEls.fn.textContent = s.function;
+            panelEls.cls.textContent = s.tumor_class;
+            panelEls.note.textContent = s.tumor_note;
+        }
+        setPanel(0);
+
+        let targetProgress = 0, progress = 0;
+        scrollEl.addEventListener('scroll', () => {
+            const max = scrollEl.scrollHeight - scrollEl.clientHeight;
+            targetProgress = max > 0 ? scrollEl.scrollTop / max : 0;
+        });
+
+        // Ambient tone: a soft Web Audio pad, no external audio file. Off
+        // by default; only starts after the listener explicitly clicks,
+        // consistent with browser autoplay rules and good manners.
+        let audioCtx = null, oscA = null, oscB = null, gainNode = null, soundOn = false;
+        const soundBtn = document.getElementById('story-sound-btn');
+        soundBtn.addEventListener('click', () => {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                gainNode = audioCtx.createGain();
+                gainNode.gain.value = 0.0;
+                gainNode.connect(audioCtx.destination);
+                oscA = audioCtx.createOscillator(); oscA.type = 'sine'; oscA.frequency.value = 110;
+                oscB = audioCtx.createOscillator(); oscB.type = 'sine'; oscB.frequency.value = 164.8;
+                oscA.connect(gainNode); oscB.connect(gainNode);
+                oscA.start(); oscB.start();
+            }
+            soundOn = !soundOn;
+            gainNode.gain.linearRampToValueAtTime(soundOn ? 0.035 : 0.0, audioCtx.currentTime + 0.6);
+            soundBtn.textContent = soundOn ? '🔊 ambient tone: on' : '🔈 ambient tone: off';
+        });
+
+        let lastIndex = -1;
+        function animate() {
+            requestAnimationFrame(animate);
+            progress += (targetProgress - progress) * 0.08;
+
+            const scaled = progress * (N - 1);
+            const i0 = Math.max(0, Math.min(N - 1, Math.floor(scaled)));
+            const i1 = Math.min(N - 1, i0 + 1);
+            const t = scaled - i0;
+
+            const a0 = SECTIONS[i0].anchor, a1 = SECTIONS[i1].anchor;
+            const lookAt = new THREE.Vector3(
+                a0[0] + (a1[0] - a0[0]) * t,
+                a0[1] + (a1[1] - a0[1]) * t,
+                a0[2] + (a1[2] - a0[2]) * t,
+            );
+
+            const angle = progress * Math.PI * 1.4 + 0.6;
+            const radius = 6.3;
+            camera.position.set(
+                lookAt.x + Math.sin(angle) * radius,
+                lookAt.y * 0.4 + 1.2,
+                lookAt.z + Math.cos(angle) * radius,
+            );
+            camera.lookAt(lookAt);
+
+            group.rotation.y += 0.0012;
+
+            markers.forEach((m, i) => {
+                const active = (i === i0) ? (1 - t) : (i === i1 ? t : 0);
+                const scale = 1 + active * 2.2;
+                m.scale.set(scale, scale, scale);
+                m.material.opacity = 0.35 + active * 0.65;
+            });
+
+            const nearestIndex = t < 0.5 ? i0 : i1;
+            if (nearestIndex !== lastIndex) { setPanel(nearestIndex); lastIndex = nearestIndex; }
+
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // Re-measure a few times shortly after load, since Streamlit
+        // resizes the enclosing iframe asynchronously (see sizeSpacer above).
+        [50, 250, 800].forEach(ms => setTimeout(sizeSpacer, ms));
+        window.addEventListener('resize', sizeSpacer);
+    })();
+    </script>
+    """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js)
+    components.html(html, height=height + 10)
+
+
 if "admin_authenticated" not in st.session_state:
     st.session_state.admin_authenticated = False
 if "active_image_bytes" not in st.session_state:
@@ -495,8 +774,8 @@ with st.expander("🌊 EEG brainwave bands — general neuroscience background",
     )
     st.markdown(f'<div class="wave-strip">{wave_html}</div>', unsafe_allow_html=True)
 
-tab_overview, tab_try, tab_results, tab_docs = st.tabs(
-    ["🏠 Overview", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
+tab_overview, tab_explore, tab_try, tab_results, tab_docs = st.tabs(
+    ["🏠 Overview", "🧬 Explore the Brain", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
 )
 
 # ---------------------------------------------------------------- Overview
@@ -560,6 +839,25 @@ with tab_overview:
     st.caption(
         "👉 **Try it** for a live prediction, or **Results & evaluation** "
         "for the full numbers."
+    )
+
+# ----------------------------------------------------------- Explore the brain
+with tab_explore:
+    st.subheader("Scroll through the brain, region by region")
+    st.caption(
+        "Scroll **inside the box below** (not the page) to glide between "
+        "regions. Each stop shows the real anatomical function and which "
+        "of this project's four trained classes "
+        f"({', '.join(BRAIN_TUMOR_CLASSES)}) is most associated with that "
+        "area — the same stylized, non-atlas mesh as the Overview hero, "
+        "not a real scan."
+    )
+    render_brain_story(height=640)
+    st.caption(
+        "Tumor-location notes above are general, well-established "
+        "neuro-oncology background (not specific to any patient or image "
+        "in this dataset) — meant to connect the anatomy to *why* the "
+        "classifier's four classes exist, not as a diagnostic atlas."
     )
 
 # -------------------------------------------------------------------- Try it
