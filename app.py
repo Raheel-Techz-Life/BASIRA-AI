@@ -465,11 +465,7 @@ def render_brain_story(height: int = 720) -> None:
              -webkit-background-clip:text; background-clip:text; color:transparent;">BASIRA AI</div>
       </div>
 
-      <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none;"></canvas>
-
-      <div id="story-scroll" style="width:100%; height:100%; overflow-y:scroll; position:relative; z-index:2; scroll-behavior:smooth;">
-        <div id="story-spacer" style="width:1px;"></div>
-      </div>
+      <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:auto; cursor:grab;"></canvas>
 
       <div id="story-phase-banner" style="position:absolute; top:18px; left:50%; transform:translateX(-50%); z-index:3;
            font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em; text-transform:uppercase;
@@ -520,38 +516,49 @@ def render_brain_story(height: int = 720) -> None:
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://unpkg.com/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script>
     (function() {
         const SECTIONS = __SECTIONS__;
         const WAVES = __WAVES__;
         const N = SECTIONS.length;
         const wrap = document.getElementById('story-wrap');
-        const scrollEl = document.getElementById('story-scroll');
-        const spacer = document.getElementById('story-spacer');
         const canvas = document.getElementById('story-canvas');
         // Streamlit sizes this component's enclosing <iframe> itself on a
         // short delay after the srcdoc first loads, so wrap.clientWidth/
         // Height can briefly read 0 on first execution. Fall back to the
         // declared __HEIGHT__ px immediately, then re-measure once layout
-        // settles so the real scrollable spacer is never left at 0 (which
-        // would make the whole story un-scrollable).
+        // settles.
         const fallbackHeight = __HEIGHT__;
         let width = wrap.clientWidth || 640, height = wrap.clientHeight || fallbackHeight;
-        spacer.style.height = (height * (N + 1)) + 'px';
 
-        function sizeSpacer() {
+        function resizeRenderer() {
             width = wrap.clientWidth || width;
             height = wrap.clientHeight || height;
-            spacer.style.height = (height * (N + 1)) + 'px';
             renderer.setSize(width, height);
             camera.aspect = width / height; camera.updateProjectionMatrix();
         }
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+        camera.position.set(0, 1.2, 7);
         const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
         renderer.setSize(width, height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        // The brain stays centered and still; the viewer drags to rotate
+        // it themselves (click + hold + move). enableZoom is off so the
+        // wheel is left entirely to the scroll-progress listener below,
+        // not fought over between dolly-zoom and story advancement.
+        const controls = new THREE.OrbitControls(camera, canvas);
+        controls.target.set(0, 0, 0);
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.08;
+        controls.rotateSpeed = 0.6;
+        canvas.addEventListener('pointerdown', () => { canvas.style.cursor = 'grabbing'; });
+        window.addEventListener('pointerup', () => { canvas.style.cursor = 'grab'; });
 
         __BUILD_BRAIN_GROUP_FN__
 
@@ -605,6 +612,14 @@ def render_brain_story(height: int = 720) -> None:
         // Glowing marker dots at each region anchor; the active one pulses
         // bigger/brighter. depthTest:false keeps them visible even when
         // they'd otherwise sit behind the now-solid, shaded brain mesh.
+        // ANCHOR_SHRINK: the schematic anchors were hand-placed against the
+        // old procedural blob's specific deformed shape. The real GLB scans
+        // have a completely different (and non-spherical) surface, so those
+        // same coordinates land outside the actual mesh in many directions.
+        // Shrinking them toward the center keeps every marker visibly
+        // embedded in the model instead of floating past its surface —
+        // still schematic, now at least visually inside the brain.
+        const ANCHOR_SHRINK = 0.45;
         const markers = REGIONS.map((s) => {
             const m = new THREE.Mesh(
                 new THREE.SphereGeometry(0.07, 12, 12),
@@ -613,7 +628,7 @@ def render_brain_story(height: int = 720) -> None:
                 })
             );
             m.renderOrder = 10;
-            m.position.set(...s.anchor);
+            m.position.set(s.anchor[0] * ANCHOR_SHRINK, s.anchor[1] * ANCHOR_SHRINK, s.anchor[2] * ANCHOR_SHRINK);
             group.add(m);
             return m;
         });
@@ -667,11 +682,16 @@ def render_brain_story(height: int = 720) -> None:
         }
         setPanel(0);
 
+        // Scroll (wheel) advances the story; it no longer relies on a real
+        // scrollable div (which fought with OrbitControls for the pointer/
+        // wheel on the same area) — a direct wheel listener on the whole
+        // component accumulates progress instead, clamped to [0, 1].
         let targetProgress = 0, progress = 0;
-        scrollEl.addEventListener('scroll', () => {
-            const max = scrollEl.scrollHeight - scrollEl.clientHeight;
-            targetProgress = max > 0 ? scrollEl.scrollTop / max : 0;
-        });
+        const WHEEL_SENSITIVITY = 1 / 2400;
+        wrap.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            targetProgress = Math.max(0, Math.min(1, targetProgress + e.deltaY * WHEEL_SENSITIVITY));
+        }, { passive: false });
 
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
         // by default; only starts after the listener explicitly clicks,
@@ -704,23 +724,11 @@ def render_brain_story(height: int = 720) -> None:
             const i1 = Math.min(N - 1, i0 + 1);
             const t = scaled - i0;
 
-            const a0 = SECTIONS[i0].anchor, a1 = SECTIONS[i1].anchor;
-            const lookAt = new THREE.Vector3(
-                a0[0] + (a1[0] - a0[0]) * t,
-                a0[1] + (a1[1] - a0[1]) * t,
-                a0[2] + (a1[2] - a0[2]) * t,
-            );
-
-            const angle = progress * Math.PI * 1.4 + 0.6;
-            const radius = 6.3;
-            camera.position.set(
-                lookAt.x + Math.sin(angle) * radius,
-                lookAt.y * 0.4 + 1.2,
-                lookAt.z + Math.cos(angle) * radius,
-            );
-            camera.lookAt(lookAt);
-
-            group.rotation.y += 0.0012;
+            // The brain itself stays centered and still — scrolling only
+            // changes which marker/panel is active, never the camera or
+            // the model's own rotation. The viewer rotates it themselves
+            // via OrbitControls (click + drag).
+            controls.update();
 
             const r0 = i0 % REGION_COUNT, r1 = i1 % REGION_COUNT;
             markers.forEach((m, i) => {
@@ -738,9 +746,9 @@ def render_brain_story(height: int = 720) -> None:
         animate();
 
         // Re-measure a few times shortly after load, since Streamlit
-        // resizes the enclosing iframe asynchronously (see sizeSpacer above).
-        [50, 250, 800].forEach(ms => setTimeout(sizeSpacer, ms));
-        window.addEventListener('resize', sizeSpacer);
+        // resizes the enclosing iframe asynchronously.
+        [50, 250, 800].forEach(ms => setTimeout(resizeRenderer, ms));
+        window.addEventListener('resize', resizeRenderer);
     })();
     </script>
     """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js).replace("__WAVES__", waves_js)
@@ -792,22 +800,38 @@ except ModelCompatibilityError as exc:
 
 dataset_ready = BRAIN_TUMOR_MRI_DIR.exists()
 model_pill = (
-    f'<span class="basira-pill ok">✅ Model: {app_metadata["model_name"]}</span>'
+    f'<span class="basira-pill ok">✅ Classifier: {app_metadata["model_name"]} (Kaggle)</span>'
     if model_available
     else (
-        '<span class="basira-pill warn">⚠️ Model: incompatible</span>'
+        '<span class="basira-pill warn">⚠️ Classifier: incompatible</span>'
         if model_compatibility_error
-        else '<span class="basira-pill warn">⚠️ Model: not trained</span>'
+        else '<span class="basira-pill warn">⚠️ Classifier: not trained</span>'
     )
 )
 if model_compatibility_error:
     st.warning(model_compatibility_error)
 
+# "Dataset" here means specifically the Kaggle Brain Tumor MRI dataset used
+# to train/evaluate the main classifier above — a separate thing from the
+# IXI dataset, which trains the one-class anomaly detector below. Two
+# different models, two different datasets; labeled explicitly so the two
+# don't get conflated with each other.
 dataset_pill = (
-    '<span class="basira-pill ok">✅ Dataset: loaded</span>'
+    '<span class="basira-pill ok">✅ Kaggle tumor dataset: loaded</span>'
     if dataset_ready
-    else '<span class="basira-pill warn">⚠️ Dataset: missing</span>'
+    else '<span class="basira-pill warn">⚠️ Kaggle tumor dataset: missing locally</span>'
 )
+
+try:
+    _, _ = load_anomaly_model()
+    with open(MODELS_DIR / "anomaly_model_metadata.json") as f:
+        anomaly_metadata = json.load(f)
+    anomaly_pill = (
+        f'<span class="basira-pill ok">✅ IXI anomaly detector: trained '
+        f'({anomaly_metadata["n_training_slices"]} normal-brain slices)</span>'
+    )
+except (AnomalyDetectorUnavailable, FileNotFoundError):
+    anomaly_pill = '<span class="basira-pill warn">⚠️ IXI anomaly detector: not trained</span>'
 
 # ------------------------------------------------------------------- Navbar
 # Brand left (itself a button — click it to return to the full-page brain
@@ -850,6 +874,7 @@ st.markdown(
     <div class="basira-pills" style="margin:0.8rem 0;">
         {dataset_pill}
         {model_pill}
+        {anomaly_pill}
         <span class="basira-pill warn">🔴 Future-risk model: not built</span>
     </div>
     <div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>
