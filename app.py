@@ -158,6 +158,7 @@ st.markdown(
     }}
     .basira-pill.ok {{ color: #4FE8A4; border-color: rgba(79,232,164,0.4); background: rgba(79,232,164,0.08); }}
     .basira-pill.warn {{ color: #FF8B7A; border-color: rgba(255,139,122,0.35); background: rgba(255,139,122,0.07); }}
+    .basira-pill.info {{ color: {ACCENT}; border-color: {ACCENT_BORDER}; background: {ACCENT_SOFT}; }}
 
     .basira-disclaimer {{
         font-size: 0.8rem;
@@ -893,10 +894,10 @@ if active_page == "Home":
 st.markdown(
     f"""
     <div class="basira-pills" style="margin:0.8rem 0;">
-        {dataset_pill}
-        {model_pill}
         {anomaly_pill}
-        <span class="basira-pill warn">🔴 Future-risk model: not built</span>
+        {model_pill}
+        {dataset_pill}
+        <span class="basira-pill info">🔵 Future scope: more problems, next semester</span>
     </div>
     <div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>
     """,
@@ -929,12 +930,20 @@ if active_page == "Overview":
     st.markdown(
         "This project investigates whether an **initially tumor-free** brain "
         "MRI can help estimate the risk of a **future** tumor diagnosis — "
-        "that model isn't built, because no public dataset links a "
+        "that exact model isn't built, because no public dataset links a "
         "tumor-free baseline to a verified future diagnosis "
-        "(see **Documentation → Dataset feasibility**). What *is* built is "
-        "the full pipeline below, proven end-to-end on a separate "
-        "**Educational Baseline Demo** that classifies a currently visible "
-        "tumor — a different task, never presented as future-risk prediction."
+        "(see **Documentation → Dataset feasibility**). What *is* built and "
+        "trained is an **anomaly detector trained only on normal, "
+        "non-tumor brain scans** (IXI dataset) — it learns what a healthy "
+        "brain looks like and flags scans that deviate from that baseline, "
+        "in the same spirit as the original tumor-free framing, without "
+        "needing tumor-labeled data. A supplementary **Educational Baseline "
+        "Demo** (a classifier trained on labeled tumor images) is also "
+        "included below to demonstrate the full feature-extraction + "
+        "classification pipeline end-to-end, but it isn't the project's "
+        "main model. For the future, we plan to keep extending this "
+        "anomaly-detection approach to tackle further open problems in "
+        "the upcoming semester."
     )
 
     st.markdown("**Pipeline**")
