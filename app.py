@@ -47,7 +47,10 @@ from src.utils.config import (
     PROJECT_ROOT,
 )
 
-st.set_page_config(page_title="Basira AI", page_icon="🧠", layout="wide")
+st.set_page_config(
+    page_title="Basira AI", page_icon="🧠", layout="wide",
+    initial_sidebar_state="collapsed",
+)
 
 ADMIN_PASSWORD_ENV = "BASIRA_ADMIN_PASSWORD"
 
@@ -74,10 +77,37 @@ st.markdown(
             radial-gradient(ellipse 900px 500px at 15% -10%, rgba(47,217,255,0.09), transparent),
             radial-gradient(ellipse 700px 500px at 100% 0%, rgba(47,111,255,0.10), transparent),
             #04070D;
+        overflow-x: hidden;
     }}
 
-    /* Tighten Streamlit's default top padding so the hero sits closer to the tabs */
-    .block-container {{ padding-top: 1.6rem; max-width: 1180px; }}
+    /* Clear Streamlit's own fixed top header (~60px) so our navbar brand
+       isn't clipped underneath it. */
+    .block-container {{ padding-top: 4.2rem; max-width: 1180px; }}
+
+    /* Full-bleed the brain story: the only components.html iframe on this
+       page is the brain visual, so target its element-container directly
+       rather than a fragile nth-child index — it alone escapes the
+       1180px max-width / side padding to span true edge-to-edge. */
+    div[data-testid="stElementContainer"]:has(> iframe),
+    .element-container:has(> iframe) {{
+        width: 100vw;
+        margin-left: calc(-50vw + 50%);
+        margin-right: calc(-50vw + 50%);
+    }}
+
+    /* Top navbar: brand left, nav pills right */
+    .basira-navbar {{
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 0.3rem 0 0.6rem 0; margin-bottom: 0.2rem;
+    }}
+    .basira-navbar .brand {{
+        font-size: 1.25rem; font-weight: 800; color: #EAFBFF; letter-spacing: -0.01em;
+    }}
+    .basira-navbar .brand .dot {{ color: {ACCENT}; }}
+    div.stButton > button.basira-nav-btn {{ background: transparent !important; }}
+    div[data-testid="column"] div.stButton > button {{
+        border-radius: 999px !important;
+    }}
 
     .basira-hero {{
         padding: 1.8rem 2.1rem;
@@ -373,7 +403,20 @@ BRAIN_STORY_SECTIONS = [
 ]
 
 
-def render_brain_story(height: int = 640) -> None:
+# Two distinct scroll passes over the same 7 regions, per the user's
+# explicit request that anatomy and tumor-site info NOT be shown merged
+# into one single panel: pass 1 tours the anatomy (function only), pass 2
+# re-visits the same regions to show which trained tumor class is
+# associated with each (tumor class + note only). Doubling the stop list
+# is what drives this — the camera/marker code below is generic over
+# however many stops there are.
+BRAIN_STORY_STOPS = (
+    [{**s, "mode": "anatomy", "phase": "Part 1 — Explore the anatomy"} for s in BRAIN_STORY_SECTIONS]
+    + [{**s, "mode": "tumor", "phase": "Part 2 — Where tumors form"} for s in BRAIN_STORY_SECTIONS]
+)
+
+
+def render_brain_story(height: int = 720) -> None:
     """A self-contained scroll-driven story through schematic brain regions.
 
     The 3D centerpiece is one of two GLB brain models (user-generated with
@@ -394,28 +437,46 @@ def render_brain_story(height: int = 640) -> None:
     Ambient tone is a procedurally generated Web Audio hum (no external
     audio file), off by default, toggled by the listener themselves.
     """
-    sections_js = json.dumps(BRAIN_STORY_SECTIONS)
-    n = len(BRAIN_STORY_SECTIONS)
+    sections_js = json.dumps(BRAIN_STORY_STOPS)
+    waves_js = json.dumps(BRAINWAVE_BANDS)
+    n = len(BRAIN_STORY_STOPS)
     html = """
-    <div id="story-wrap" style="width:100%; height:__HEIGHT__px; position:relative; border-radius:18px;
-         overflow:hidden; border:1px solid rgba(47,217,255,0.28); font-family:'Space Grotesk',sans-serif;">
-      <div id="story-scroll" style="width:100%; height:100%; overflow-y:scroll; position:relative; scroll-behavior:smooth;">
+    <div id="story-wrap" style="width:100%; height:__HEIGHT__px; position:relative; border-radius:0;
+         overflow:hidden; font-family:'Space Grotesk',sans-serif;">
+
+      <div id="story-wordmark" style="position:absolute; left:0; right:0; top:25%; bottom:25%; z-index:0;
+           display:flex; align-items:center; justify-content:center; pointer-events:none; overflow:hidden;">
+        <div style="font-weight:800; letter-spacing:-0.02em; white-space:nowrap;
+             font-size:clamp(48px, 13vw, 240px); line-height:1;
+             background:linear-gradient(90deg, rgba(47,217,255,0.24), rgba(143,233,255,0.08));
+             -webkit-background-clip:text; background-clip:text; color:transparent;">BASIRA AI</div>
+      </div>
+
+      <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none;"></canvas>
+
+      <div id="story-scroll" style="width:100%; height:100%; overflow-y:scroll; position:relative; z-index:2; scroll-behavior:smooth;">
         <div id="story-spacer" style="width:1px;"></div>
       </div>
-      <canvas id="story-canvas" style="position:absolute; inset:0; width:100%; height:100%; pointer-events:none;"></canvas>
 
-      <div id="story-panel" style="position:absolute; left:24px; bottom:28px; max-width:360px;
+      <div id="story-phase-banner" style="position:absolute; top:18px; left:50%; transform:translateX(-50%); z-index:3;
+           font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:0.12em; text-transform:uppercase;
+           color:#9ff2ff; background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.35); border-radius:999px;
+           padding:5px 16px; pointer-events:none;"></div>
+
+      <div id="story-panel" style="position:absolute; left:24px; bottom:28px; max-width:360px; z-index:3;
            background:rgba(4,7,13,0.68); border:1px solid rgba(47,217,255,0.3); border-radius:14px;
            padding:16px 18px; pointer-events:none; backdrop-filter:blur(2px);">
         <div id="story-index" style="font-family:'JetBrains Mono',monospace; font-size:10px; color:#6fe0ff; letter-spacing:0.1em;"></div>
         <div id="story-name" style="font-size:1.4rem; font-weight:700; color:#eafbff; margin:2px 0 8px 0;"></div>
         <div id="story-fn" style="font-size:0.82rem; color:#b9ccda; margin-bottom:8px; line-height:1.4;"></div>
-        <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#6fe0ff; margin-bottom:3px;">associated class in this project</div>
-        <div id="story-class" style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:#4FE8A4; margin-bottom:6px;"></div>
-        <div id="story-note" style="font-size:0.78rem; color:#9fb4c7; line-height:1.45;"></div>
+        <div id="story-class-wrap">
+          <div style="font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:#6fe0ff; margin-bottom:3px;">associated class in this project</div>
+          <div id="story-class" style="font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:#4FE8A4; margin-bottom:6px;"></div>
+          <div id="story-note" style="font-size:0.78rem; color:#9fb4c7; line-height:1.45;"></div>
+        </div>
       </div>
 
-      <div style="position:absolute; top:10px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+      <div style="position:absolute; top:10px; right:12px; z-index:3; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
         <div style="display:flex; gap:6px;">
           <button id="story-model-detailed" class="story-model-btn" style="background:rgba(47,217,255,0.18); border:1px solid rgba(47,217,255,0.5);
                color:#eafbff; border-radius:999px; padding:5px 10px; font-size:10.5px; font-family:'JetBrains Mono',monospace;
@@ -427,13 +488,19 @@ def render_brain_story(height: int = 640) -> None:
         <button id="story-sound-btn" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.3);
              color:#9ff2ff; border-radius:999px; padding:5px 12px; font-size:11px; font-family:'JetBrains Mono',monospace;
              cursor:pointer; pointer-events:auto;">🔈 ambient tone: off</button>
-        <div id="story-legend" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.25);
-             border-radius:10px; padding:8px 10px; pointer-events:none; min-width:150px;">
-          <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
-               color:#6fe0ff; text-transform:uppercase; margin-bottom:5px;">legend</div>
-        </div>
       </div>
-      <div id="story-model-status" style="position:absolute; top:10px; left:14px; font-family:'JetBrains Mono',monospace; font-size:10px;
+
+      <div style="position:absolute; right:12px; bottom:20px; z-index:3; background:rgba(4,7,13,0.62);
+           border:1px solid rgba(47,217,255,0.25); border-radius:10px; padding:10px 12px; pointer-events:none; min-width:168px;">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
+             color:#6fe0ff; text-transform:uppercase; margin-bottom:5px;">legend</div>
+        <div id="story-legend"></div>
+        <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
+             color:#6fe0ff; text-transform:uppercase; margin:9px 0 5px 0;">eeg brainwave bands (context only)</div>
+        <div id="story-waves"></div>
+      </div>
+
+      <div id="story-model-status" style="position:absolute; top:10px; left:14px; z-index:3; font-family:'JetBrains Mono',monospace; font-size:10px;
            color:rgba(160,220,255,0.55); letter-spacing:0.08em; text-transform:uppercase; pointer-events:none;">
         scroll inside this panel to explore · loading detailed brain model…
       </div>
@@ -443,6 +510,7 @@ def render_brain_story(height: int = 640) -> None:
     <script>
     (function() {
         const SECTIONS = __SECTIONS__;
+        const WAVES = __WAVES__;
         const N = SECTIONS.length;
         const wrap = document.getElementById('story-wrap');
         const scrollEl = document.getElementById('story-scroll');
@@ -514,10 +582,17 @@ def render_brain_story(height: int = 640) -> None:
         btnTransparent.addEventListener('click', () => loadModel('transparent', btnTransparent, btnDetailed));
         loadModel('detailed', btnDetailed, btnTransparent);
 
+        // SECTIONS holds TWO passes over the same regions (anatomy, then
+        // tumor sites — see BRAIN_STORY_STOPS in app.py) so the two kinds
+        // of information are never shown merged in one panel. Markers only
+        // need one set per unique region, reused by both passes.
+        const REGION_COUNT = N / 2;
+        const REGIONS = SECTIONS.slice(0, REGION_COUNT);
+
         // Glowing marker dots at each region anchor; the active one pulses
         // bigger/brighter. depthTest:false keeps them visible even when
         // they'd otherwise sit behind the now-solid, shaded brain mesh.
-        const markers = SECTIONS.map(() => {
+        const markers = REGIONS.map((s) => {
             const m = new THREE.Mesh(
                 new THREE.SphereGeometry(0.07, 12, 12),
                 new THREE.MeshBasicMaterial({
@@ -525,21 +600,23 @@ def render_brain_story(height: int = 640) -> None:
                 })
             );
             m.renderOrder = 10;
+            m.position.set(...s.anchor);
             group.add(m);
             return m;
         });
-        SECTIONS.forEach((s, i) => markers[i].position.set(...s.anchor));
 
         const panelEls = {
             index: document.getElementById('story-index'),
             name: document.getElementById('story-name'),
             fn: document.getElementById('story-fn'),
+            classWrap: document.getElementById('story-class-wrap'),
             cls: document.getElementById('story-class'),
             note: document.getElementById('story-note'),
         };
+        const phaseBannerEl = document.getElementById('story-phase-banner');
 
         const legendEl = document.getElementById('story-legend');
-        const legendRows = SECTIONS.map((s, i) => {
+        const legendRows = REGIONS.map((s) => {
             const row = document.createElement('div');
             row.style.cssText = "font-size:10.5px; padding:2px 0; white-space:nowrap; transition:opacity 0.15s;";
             row.innerHTML = '<span style="color:#2fd9ff;">●</span> <span style="color:#dcefff;">' + s.name +
@@ -548,14 +625,32 @@ def render_brain_story(height: int = 640) -> None:
             return row;
         });
 
+        const wavesEl = document.getElementById('story-waves');
+        WAVES.forEach(([name, hz]) => {
+            const row = document.createElement('div');
+            row.style.cssText = "font-size:10.5px; padding:2px 0; white-space:nowrap;";
+            row.innerHTML = '<span style="color:#dcefff;">' + name + '</span> ' +
+                '<span style="color:#6fa0b8; font-family:JetBrains Mono,monospace;">' + hz + '</span>';
+            wavesEl.appendChild(row);
+        });
+
         function setPanel(i) {
             const s = SECTIONS[i];
-            panelEls.index.textContent = 'REGION ' + (i + 1) + ' / ' + N;
+            const regionIdx = i % REGION_COUNT;
+            panelEls.index.textContent = 'REGION ' + (regionIdx + 1) + ' / ' + REGION_COUNT;
             panelEls.name.textContent = s.name;
-            panelEls.fn.textContent = s.function;
-            panelEls.cls.textContent = s.tumor_class;
-            panelEls.note.textContent = s.tumor_note;
-            legendRows.forEach((row, j) => { row.style.opacity = j === i ? '1' : '0.45'; });
+            phaseBannerEl.textContent = s.phase;
+            if (s.mode === 'anatomy') {
+                panelEls.fn.style.display = '';
+                panelEls.classWrap.style.display = 'none';
+                panelEls.fn.textContent = s.function;
+            } else {
+                panelEls.fn.style.display = 'none';
+                panelEls.classWrap.style.display = '';
+                panelEls.cls.textContent = s.tumor_class;
+                panelEls.note.textContent = s.tumor_note;
+            }
+            legendRows.forEach((row, j) => { row.style.opacity = j === regionIdx ? '1' : '0.45'; });
         }
         setPanel(0);
 
@@ -614,8 +709,9 @@ def render_brain_story(height: int = 640) -> None:
 
             group.rotation.y += 0.0012;
 
+            const r0 = i0 % REGION_COUNT, r1 = i1 % REGION_COUNT;
             markers.forEach((m, i) => {
-                const active = (i === i0) ? (1 - t) : (i === i1 ? t : 0);
+                const active = (i === r0) ? (1 - t) : (i === r1 ? t : 0);
                 const scale = 1 + active * 2.2;
                 m.scale.set(scale, scale, scale);
                 m.material.opacity = 0.35 + active * 0.65;
@@ -634,7 +730,7 @@ def render_brain_story(height: int = 640) -> None:
         window.addEventListener('resize', sizeSpacer);
     })();
     </script>
-    """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js)
+    """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js).replace("__WAVES__", waves_js)
     html = html.replace("__BUILD_BRAIN_GROUP_FN__", BRAIN_GROUP_JS)
     components.html(html, height=height + 10)
 
@@ -700,22 +796,35 @@ dataset_pill = (
     else '<span class="basira-pill warn">⚠️ Dataset: missing</span>'
 )
 
+# ------------------------------------------------------------------- Navbar
+# Brand left, four nav links right. Clicking one switches which page's
+# content renders below (session_state-driven) — only the active page's
+# Python block actually runs, so this is a real page switch, not several
+# tabs' content all sitting hidden in one page's DOM at once.
+PAGES = ["Overview", "Try it", "Results & evaluation", "Documentation"]
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Overview"
+
+nav_brand_col, *nav_link_cols = st.columns([2.4, 1, 0.8, 1.7, 1.3])
+with nav_brand_col:
+    st.markdown(
+        '<div class="basira-navbar"><span class="brand">🧠 Basira AI<span class="dot">.</span></span></div>',
+        unsafe_allow_html=True,
+    )
+for col, page in zip(nav_link_cols, PAGES):
+    with col:
+        is_active = st.session_state.active_page == page
+        if st.button(("● " if is_active else "") + page, key=f"nav_{page}", use_container_width=True):
+            st.session_state.active_page = page
+            st.rerun()
+
 # ------------------------------------------------------- Landing: brain story
-# The scroll-driven brain is the app's front door, not a buried tab: land on
-# it, scroll through the regions, then use the tabs right below as the nav
-# to the rest of the app (pipeline, live demo, results, docs).
-st.markdown(
-    """
-    <div class="basira-eyebrow" style="margin-bottom:0.3rem;">🧠 Basira AI — Brain MRI research prototype</div>
-    <h1 style="font-size:1.9rem; margin:0 0 0.6rem 0; line-height:1.2;
-         background: linear-gradient(90deg, #EAFBFF, #2FD9FF 85%);
-         -webkit-background-clip: text; background-clip: text; color: transparent;">
-        Scroll into the brain to begin.
-    </h1>
-    """,
-    unsafe_allow_html=True,
-)
-render_brain_story(height=720)
+# The scroll-driven brain is the app's full-bleed front door — edge to edge,
+# first thing on the page. It now runs two distinct scroll passes over the
+# same 7 regions (anatomy, then tumor sites), a legend + EEG band reference
+# in the bottom-right, and a giant "BASIRA AI" wordmark behind the
+# semi-transparent model.
+render_brain_story(height=760)
 st.markdown(
     f"""
     <div class="basira-pills" style="margin:0.8rem 0;">
@@ -728,30 +837,16 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-with st.expander("🌊 EEG brainwave bands — general neuroscience background", expanded=False):
-    st.caption(
-        "Context only: EEG brainwave bands are an *electrical-activity* "
-        "measurement (a different modality entirely from the structural "
-        "MRI this project classifies). Shown here as neuroscience "
-        "background, not as something Basira AI measures or uses."
-    )
-    wave_html = "".join(
-        f"""<div class="wave-card">
-              <div class="wave-name">{name}<span class="wave-hz">{hz}</span></div>
-              <div class="wave-desc">{desc}</div>
-            </div>"""
-        for name, hz, desc in BRAINWAVE_BANDS
-    )
-    st.markdown(f'<div class="wave-strip">{wave_html}</div>', unsafe_allow_html=True)
+active_page = st.session_state.active_page
 
-st.caption("👇 Use the tabs below to navigate the rest of the app.")
-tab_overview, tab_try, tab_results, tab_docs = st.tabs(
-    ["🏠 Overview", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
-)
+# Shared across multiple pages below (and the admin export section at the
+# bottom) — now that each page is a real conditional (only the active one
+# runs), this can no longer be defined inside a single page's block the
+# way it could when all tabs executed unconditionally every run.
+test_results_path = EXPERIMENTS_RESULTS / "test_results.json"
 
 # ---------------------------------------------------------------- Overview
-with tab_overview:
-    test_results_path = EXPERIMENTS_RESULTS / "test_results.json"
+if active_page == "Overview":
     if model_available and test_results_path.exists():
         with open(test_results_path) as f:
             tr = json.load(f)
@@ -813,7 +908,7 @@ with tab_overview:
     )
 
 # -------------------------------------------------------------------- Try it
-with tab_try:
+if active_page == "Try it":
     st.subheader("Quick samples")
     st.caption(
         "Real images from the held-out Testing split (never used in "
@@ -970,7 +1065,7 @@ with tab_try:
                 st.warning(str(exc))
 
 # ------------------------------------------------------------ Results tab
-with tab_results:
+if active_page == "Results & evaluation":
     st.subheader("Real results from the last training run")
     val_results_path = EXPERIMENTS_RESULTS / "validation_results.json"
 
@@ -1071,7 +1166,7 @@ with tab_results:
             )
 
 # -------------------------------------------------------------- Docs tab
-with tab_docs:
+if active_page == "Documentation":
     st.subheader("Project documentation")
     st.caption(
         "These are real, version-controlled documents in `docs/` — not "
