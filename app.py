@@ -756,10 +756,29 @@ def render_brain_story(height: int = 720) -> None:
         // behind it never moves. Forward it to the parent page explicitly,
         // except while the cursor is over the legend/EEG panel, which has
         // its own overflow-y:auto and should scroll itself instead.
+        //
+        // Streamlit's real scroll container is a specific element
+        // ([data-testid="stMain"]), not window/body/documentElement —
+        // window.parent.scrollBy() (tried first) silently does nothing,
+        // since the window-level scrolling element isn't what's actually
+        // scrollable in Streamlit's layout. Walk up through every nested
+        // frame (Streamlit Cloud wraps the app itself in extra iframes
+        // beyond the ones running locally) to find and scroll it directly.
         const legendPanelEl = document.getElementById('story-legend-panel');
+        function scrollHostPage(deltaY) {
+            try {
+                let win = window.parent;
+                for (let i = 0; i < 5 && win; i++) {
+                    const main = win.document.querySelector('[data-testid="stMain"]');
+                    if (main) { main.scrollTop += deltaY; return; }
+                    if (win === win.parent) break;
+                    win = win.parent;
+                }
+            } catch (err) { /* cross-origin: nothing we can do */ }
+        }
         wrap.addEventListener('wheel', (e) => {
             if (legendPanelEl.contains(e.target)) return;
-            try { window.parent.scrollBy({ top: e.deltaY, left: 0 }); } catch (err) { /* cross-origin fallback: no-op */ }
+            scrollHostPage(e.deltaY);
         }, { passive: true });
 
         // Ambient tone: a soft Web Audio pad, no external audio file. Off
