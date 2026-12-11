@@ -779,8 +779,15 @@ def render_brain_story(height: int = 720) -> None:
             } catch (err) { /* cross-origin: nothing we can do */ }
             return null;
         }
+        // Hovering the legend/EEG panel should scroll that panel's own
+        // overflow-y:auto content, not the outer page — dropped by
+        // mistake when the wheel handler below was batched for
+        // performance; restored here without re-introducing the per-tick
+        // scrollTop writes that caused the original stutter.
+        const legendPanelEl = document.getElementById('story-legend-panel');
         let pendingScrollDelta = 0;
         wrap.addEventListener('wheel', (e) => {
+            if (legendPanelEl.contains(e.target)) return;
             pendingScrollDelta += e.deltaY;
         }, { passive: true });
 
