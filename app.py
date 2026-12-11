@@ -193,208 +193,73 @@ BRAINWAVE_BANDS = [
 ]
 
 
-# Approximate, schematic anchor points on the procedural mesh. These are
-# NOT real anatomical coordinates from any atlas — they're hand-placed to
-# roughly match where these lobes/structures sit on a generic brain shape,
-# purely so the hero visual can carry region labels. Said plainly in the
-# caption so nobody mistakes this for anatomically precise segmentation.
-BRAIN_REGIONS = [
-    ("Cerebrum", 0.3, 2.0, 0.9),
-    ("Cerebellum", -0.2, -1.3, -1.7),
-    ("Brainstem", 0.0, -2.1, 0.1),
-    ("Thalamus", 0.1, 0.1, 0.4),
-    ("Hippocampus", 1.7, -0.4, 0.5),
-    ("Amygdala", -1.6, -0.5, 0.6),
-]
-
-
-def render_brain_hero(height: int = 360) -> None:
-    """A procedurally generated, interactive 3D brain visual.
-
-    This is a stylized decorative visualization (a noise-displaced
-    icosahedron rendered as a glowing point/wireframe mesh, with schematic
-    region labels tracked onto it) — NOT a real patient scan or an
-    anatomically precise segmentation, and it plays no role in the actual
-    MRI pipeline. It exists purely as a visual centerpiece. Drag or scroll
-    with the mouse over it to rotate. The FPS/node-count readout is a real,
-    live measurement of this render, not simulated data.
-    """
-    regions_js = json.dumps(BRAIN_REGIONS)
-    html = """
-    <div id="basira-brain-wrap" style="width:100%; height:__HEIGHT__px; position:relative;
-         border-radius:18px; overflow:hidden; border:1px solid rgba(47,217,255,0.28);
-         background: radial-gradient(ellipse at center, rgba(10,30,45,0.9), #04070D 75%);
-         font-family:'JetBrains Mono',monospace;">
-      <canvas id="basira-brain-canvas" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
-      <div id="basira-labels" style="position:absolute; inset:0; pointer-events:none;"></div>
-
-      <div style="position:absolute; top:10px; right:12px; display:flex; flex-direction:column; gap:6px;">
-        <div style="background:rgba(4,7,13,0.55); border:1px solid rgba(47,217,255,0.3); border-radius:8px;
-             padding:5px 10px; font-size:10px; color:#9ff2ff; text-align:right;">
-          NODES <b id="basira-stat-nodes" style="color:#eafbff;">—</b>
-        </div>
-        <div style="background:rgba(4,7,13,0.55); border:1px solid rgba(47,217,255,0.3); border-radius:8px;
-             padding:5px 10px; font-size:10px; color:#9ff2ff; text-align:right;">
-          RENDER FPS <b id="basira-stat-fps" style="color:#eafbff;">—</b>
-        </div>
-      </div>
-
-      <div style="position:absolute; bottom:8px; left:14px; font-size:10px; letter-spacing:0.08em;
-           color:rgba(160,220,255,0.55); text-transform:uppercase;">
-        drag / scroll to rotate · schematic visualization, not a real scan or atlas
-      </div>
-    </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script>
-    (function() {
-        const wrap = document.getElementById('basira-brain-wrap');
-        const canvas = document.getElementById('basira-brain-canvas');
-        const labelsLayer = document.getElementById('basira-labels');
-        const width = wrap.clientWidth, height = wrap.clientHeight;
-        const REGIONS = __REGIONS__;
-
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-        camera.position.z = 7.5;
-        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-        renderer.setSize(width, height);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-
-        // Procedural "brain-like" blob: an icosahedron whose vertices are
-        // displaced by layered sine waves (a cheap stand-in for simplex
-        // noise, no external noise library needed) so it reads as an
-        // organic, folded form rather than a plain geometric solid.
-        const geo = new THREE.IcosahedronGeometry(2.4, 5);
-        const pos = geo.attributes.position;
+# Shared Three.js geometry builder used by the scrollytelling brain — a
+# single procedural, organic brain-like form (no
+# external 3D asset, no GLTF/OBJ download), rendered as a shaded solid with
+# a soft outer glow instead of a raw wireframe, because drawing every edge
+# of a low-poly icosahedron (the earlier approach) reads as a faceted
+# "geodesic dome," not a brain, however it's deformed. Shape choices:
+# elongated front-to-back, narrowed side-to-side (very roughly matching a
+# human brain's actual proportions), a carved central longitudinal fissure
+# splitting the upper surface into two hemispheres, higher-frequency noise
+# for small gyrus/sulcus-like bumps, and a flattened underside for the
+# brainstem/cerebellum region. Still explicitly schematic/stylized, not an
+# anatomically precise reconstruction — said plainly in every caption that
+# uses it.
+BRAIN_GROUP_JS = r"""
+    function buildBrainGroup(scene) {
+        const geo = new THREE.IcosahedronGeometry(2.3, 6);
+        const posAttr = geo.attributes.position;
         const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i);
+        for (let i = 0; i < posAttr.count; i++) {
+            v.fromBufferAttribute(posAttr, i);
             const n = v.clone().normalize();
-            const freq = 3.2;
-            const noise = Math.sin(n.x * freq * 2.1 + n.y * 3.0) * 0.18
-                        + Math.sin(n.y * freq * 2.7 + n.z * 4.1) * 0.14
-                        + Math.sin(n.z * freq * 1.8 + n.x * 2.3) * 0.16;
-            const displaced = v.clone().addScaledVector(n, noise);
-            pos.setXYZ(i, displaced.x, displaced.y * 1.12, displaced.z * 0.92);
+            const bump = Math.sin(n.x * 9.1 + n.y * 7.3) * 0.05
+                       + Math.sin(n.y * 8.4 + n.z * 6.1) * 0.045
+                       + Math.sin(n.z * 10.2 + n.x * 5.5) * 0.04;
+            let d = v.clone().addScaledVector(n, bump);
+            d.x *= 0.80; d.y *= 0.95; d.z *= 1.22;
+            if (d.y > -0.1) {
+                const fissure = Math.exp(-(d.x * d.x) / (2 * 0.16 * 0.16)) * 0.42;
+                d.y -= fissure * Math.max(0, d.y + 0.1);
+                d.x += Math.sign(d.x) * fissure * 0.18;
+            }
+            if (d.y < -1.3) { d.y = -1.3 - (-1.3 - d.y) * 0.4; }
+            posAttr.setXYZ(i, d.x, d.y, d.z);
         }
         geo.computeVertexNormals();
-        document.getElementById('basira-stat-nodes').textContent = pos.count;
 
-        const wireGeo = new THREE.WireframeGeometry(geo);
-        const wireMat = new THREE.LineBasicMaterial({
-            color: 0x2fd9ff, transparent: true, opacity: 0.35,
-        });
-        const wireMesh = new THREE.LineSegments(wireGeo, wireMat);
-        scene.add(wireMesh);
+        scene.add(new THREE.AmbientLight(0x3a6a88, 0.9));
+        const key = new THREE.DirectionalLight(0x9ff2ff, 1.1);
+        key.position.set(3, 4, 5);
+        scene.add(key);
 
-        const pointsMat = new THREE.PointsMaterial({
-            color: 0x9ff2ff, size: 0.028, transparent: true, opacity: 0.9,
-        });
-        const points = new THREE.Points(geo, pointsMat);
-        scene.add(points);
+        const solid = new THREE.Mesh(geo, new THREE.MeshPhongMaterial({
+            color: 0x0c3a52, emissive: 0x0a2d44, specular: 0x8fe9ff,
+            shininess: 48, transparent: true, opacity: 0.62, side: THREE.DoubleSide,
+        }));
+
+        const glow = new THREE.Mesh(geo.clone(), new THREE.MeshBasicMaterial({
+            color: 0x2fd9ff, transparent: true, opacity: 0.10,
+            side: THREE.BackSide, blending: THREE.AdditiveBlending,
+        }));
+        glow.scale.set(1.045, 1.045, 1.045);
+
+        const points = new THREE.Points(geo, new THREE.PointsMaterial({
+            color: 0x9ff2ff, size: 0.02, transparent: true, opacity: 0.45,
+        }));
 
         const group = new THREE.Group();
-        group.add(wireMesh);
-        group.add(points);
-        group.rotation.x = 0.25;
+        group.add(solid); group.add(glow); group.add(points);
         scene.add(group);
-
-        // A faint core glow sphere for depth.
-        const coreGeo = new THREE.SphereGeometry(1.4, 24, 24);
-        const coreMat = new THREE.MeshBasicMaterial({
-            color: 0x1566aa, transparent: true, opacity: 0.12,
-        });
-        group.add(new THREE.Mesh(coreGeo, coreMat));
-
-        // Region label markers: small glowing dots + DOM labels, re-projected
-        // from 3D anchor points onto the 2D canvas every frame, so they
-        // genuinely track the mesh as it rotates/drags (not static text).
-        const labelEls = REGIONS.map(([name, x, y, z]) => {
-            const el = document.createElement('div');
-            el.style.cssText = "position:absolute; transform:translate(-50%,-100%); " +
-                "font-size:10.5px; color:#cdf6ff; white-space:nowrap; transition:opacity 0.15s; " +
-                "text-shadow:0 0 6px rgba(47,217,255,0.9), 0 0 2px #000;";
-            el.innerHTML = '<span style="color:#2fd9ff;">●</span> ' + name;
-            labelsLayer.appendChild(el);
-            return { el, anchor: new THREE.Vector3(x, y, z) };
-        });
-
-        let autoRotate = 0.0022;
-        let dragging = false, lastX = 0, lastY = 0;
-        let velX = 0, velY = 0;
-
-        canvas.addEventListener('mousedown', (e) => {
-            dragging = true; lastX = e.clientX; lastY = e.clientY;
-            canvas.style.cursor = 'grabbing';
-        });
-        window.addEventListener('mouseup', () => { dragging = false; canvas.style.cursor = 'grab'; });
-        window.addEventListener('mousemove', (e) => {
-            if (!dragging) return;
-            velY = (e.clientX - lastX) * 0.005;
-            velX = (e.clientY - lastY) * 0.005;
-            group.rotation.y += velY;
-            group.rotation.x += velX;
-            lastX = e.clientX; lastY = e.clientY;
-        });
-        canvas.addEventListener('wheel', (e) => {
-            e.preventDefault();
-            group.rotation.y += e.deltaY * 0.0016;
-        }, { passive: false });
-
-        let lastFrameTime = performance.now(), fpsSmoothed = 60;
-        const fpsEl = document.getElementById('basira-stat-fps');
-        const worldPos = new THREE.Vector3();
-        const camDir = new THREE.Vector3();
-
-        function updateLabels() {
-            camera.getWorldDirection(camDir);
-            for (const { el, anchor } of labelEls) {
-                worldPos.copy(anchor).applyMatrix4(group.matrixWorld);
-                const toCam = camera.position.clone().sub(worldPos).normalize();
-                const facing = toCam.dot(worldPos.clone().sub(group.position).normalize());
-
-                const projected = worldPos.clone().project(camera);
-                const sx = (projected.x * 0.5 + 0.5) * width;
-                const sy = (-projected.y * 0.5 + 0.5) * height;
-                el.style.left = sx + 'px';
-                el.style.top = sy + 'px';
-                el.style.opacity = (projected.z < 1 && facing > -0.1) ? Math.min(1, 0.4 + facing) : 0;
-            }
-        }
-
-        function animate(now) {
-            requestAnimationFrame(animate);
-            if (!dragging) {
-                group.rotation.y += autoRotate;
-                velX *= 0.94; velY *= 0.94;
-                group.rotation.x += velX * 0.02;
-            }
-            group.updateMatrixWorld();
-            updateLabels();
-            renderer.render(scene, camera);
-
-            const dt = now - lastFrameTime; lastFrameTime = now;
-            if (dt > 0) {
-                fpsSmoothed = fpsSmoothed * 0.9 + (1000 / dt) * 0.1;
-                fpsEl.textContent = Math.round(fpsSmoothed);
-            }
-        }
-        requestAnimationFrame(animate);
-
-        window.addEventListener('resize', () => {
-            const w = wrap.clientWidth, h = wrap.clientHeight;
-            camera.aspect = w / h; camera.updateProjectionMatrix();
-            renderer.setSize(w, h);
-        });
-    })();
-    </script>
-    """.replace("__HEIGHT__", str(height)).replace("__REGIONS__", regions_js)
-    components.html(html, height=height + 10)
+        return { group, pointCount: posAttr.count };
+    }
+"""
 
 
 # Scroll-driven "explore the brain" story. Each entry: schematic anchor
-# point (same style/caveat as BRAIN_REGIONS — hand-placed, not an atlas),
-# a one-line function blurb, and which of this project's ACTUAL 4 trained
+# point (hand-placed, not from any atlas), a one-line function blurb, and
+# which of this project's ACTUAL 4 trained
 # classes (BRAIN_TUMOR_CLASSES) is most associated with that region, so the
 # story connects back to the real classifier rather than being pure
 # decoration. Brainstem/cerebellum tumors are real and serious (including
@@ -402,7 +267,7 @@ def render_brain_hero(height: int = 360) -> None:
 BRAIN_STORY_SECTIONS = [
     {
         "name": "Cerebrum",
-        "anchor": (0.3, 2.0, 0.9),
+        "anchor": (0.24, 1.9, 1.098),
         "function": "The outer, folded cortex — reasoning, movement, sensation, language.",
         "tumor_class": "glioma",
         "tumor_note": "The single most common site for gliomas and meningiomas in adults — "
@@ -410,7 +275,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Thalamus",
-        "anchor": (0.1, 0.1, 0.4),
+        "anchor": (0.08, 0.095, 0.488),
         "function": "A deep relay station — routes almost all sensory signals to the cortex.",
         "tumor_class": "glioma",
         "tumor_note": "Thalamic gliomas sit deep in the brain, often in children, and are "
@@ -418,7 +283,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Hippocampus",
-        "anchor": (1.7, -0.4, 0.5),
+        "anchor": (1.36, -0.38, 0.61),
         "function": "Part of the temporal lobe — forms new long-term memories.",
         "tumor_class": "glioma",
         "tumor_note": "Temporal-lobe gliomas near here often first show up as seizures, "
@@ -426,7 +291,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Amygdala",
-        "anchor": (-1.6, -0.5, 0.6),
+        "anchor": (-1.28, -0.475, 0.732),
         "function": "Also temporal lobe — processes fear and emotional response.",
         "tumor_class": "meningioma",
         "tumor_note": "Meningiomas grow from the meninges (the brain's outer membrane), so "
@@ -434,7 +299,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Pituitary gland",
-        "anchor": (0.0, -0.9, 1.6),
+        "anchor": (0.0, -0.855, 1.952),
         "function": "A pea-sized gland at the base of the brain — controls hormone release.",
         "tumor_class": "pituitary",
         "tumor_note": "Pituitary adenomas are usually benign and grow slowly, but can disrupt "
@@ -443,7 +308,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Brainstem",
-        "anchor": (0.0, -2.1, 0.1),
+        "anchor": (0.0, -1.995, 0.122),
         "function": "Controls breathing, heart rate, and consciousness itself.",
         "tumor_class": "glioma",
         "tumor_note": "Brainstem gliomas are a well-known pediatric case: because of their "
@@ -452,7 +317,7 @@ BRAIN_STORY_SECTIONS = [
     },
     {
         "name": "Cerebellum",
-        "anchor": (-0.2, -1.3, -1.7),
+        "anchor": (-0.16, -1.235, -2.074),
         "function": "Coordinates balance, posture, and fine motor movement.",
         "tumor_class": "glioma",
         "tumor_note": "Medulloblastoma, the most common childhood brain tumor, typically "
@@ -495,10 +360,15 @@ def render_brain_story(height: int = 640) -> None:
         <div id="story-note" style="font-size:0.78rem; color:#9fb4c7; line-height:1.45;"></div>
       </div>
 
-      <div style="position:absolute; top:10px; right:12px; display:flex; gap:8px; pointer-events:auto;">
+      <div style="position:absolute; top:10px; right:12px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
         <button id="story-sound-btn" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.3);
              color:#9ff2ff; border-radius:999px; padding:5px 12px; font-size:11px; font-family:'JetBrains Mono',monospace;
-             cursor:pointer;">🔈 ambient tone: off</button>
+             cursor:pointer; pointer-events:auto;">🔈 ambient tone: off</button>
+        <div id="story-legend" style="background:rgba(4,7,13,0.6); border:1px solid rgba(47,217,255,0.25);
+             border-radius:10px; padding:8px 10px; pointer-events:none; min-width:150px;">
+          <div style="font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:0.1em;
+               color:#6fe0ff; text-transform:uppercase; margin-bottom:5px;">legend</div>
+        </div>
       </div>
       <div style="position:absolute; top:10px; left:14px; font-family:'JetBrains Mono',monospace; font-size:10px;
            color:rgba(160,220,255,0.55); letter-spacing:0.08em; text-transform:uppercase; pointer-events:none;">
@@ -538,37 +408,21 @@ def render_brain_story(height: int = 640) -> None:
         renderer.setSize(width, height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-        const geo = new THREE.IcosahedronGeometry(2.4, 5);
-        const pos = geo.attributes.position;
-        const v = new THREE.Vector3();
-        for (let i = 0; i < pos.count; i++) {
-            v.fromBufferAttribute(pos, i);
-            const n2 = v.clone().normalize();
-            const noise = Math.sin(n2.x * 6.7 + n2.y * 3.0) * 0.18
-                        + Math.sin(n2.y * 7.3 + n2.z * 4.1) * 0.14
-                        + Math.sin(n2.z * 5.4 + n2.x * 2.3) * 0.16;
-            const d = v.clone().addScaledVector(n2, noise);
-            pos.setXYZ(i, d.x, d.y * 1.12, d.z * 0.92);
-        }
-        geo.computeVertexNormals();
+        __BUILD_BRAIN_GROUP_FN__
 
-        const wireMesh = new THREE.LineSegments(
-            new THREE.WireframeGeometry(geo),
-            new THREE.LineBasicMaterial({ color: 0x2fd9ff, transparent: true, opacity: 0.32 })
-        );
-        const points = new THREE.Points(
-            geo, new THREE.PointsMaterial({ color: 0x9ff2ff, size: 0.026, transparent: true, opacity: 0.85 })
-        );
-        const group = new THREE.Group();
-        group.add(wireMesh); group.add(points);
-        scene.add(group);
+        const { group } = buildBrainGroup(scene);
 
-        // Glowing marker dots at each region anchor; the active one pulses bigger/brighter.
+        // Glowing marker dots at each region anchor; the active one pulses
+        // bigger/brighter. depthTest:false keeps them visible even when
+        // they'd otherwise sit behind the now-solid, shaded brain mesh.
         const markers = SECTIONS.map(() => {
             const m = new THREE.Mesh(
                 new THREE.SphereGeometry(0.07, 12, 12),
-                new THREE.MeshBasicMaterial({ color: 0x4fe8ff, transparent: true, opacity: 0.85 })
+                new THREE.MeshBasicMaterial({
+                    color: 0x4fe8ff, transparent: true, opacity: 0.9, depthTest: false,
+                })
             );
+            m.renderOrder = 10;
             group.add(m);
             return m;
         });
@@ -582,6 +436,16 @@ def render_brain_story(height: int = 640) -> None:
             note: document.getElementById('story-note'),
         };
 
+        const legendEl = document.getElementById('story-legend');
+        const legendRows = SECTIONS.map((s, i) => {
+            const row = document.createElement('div');
+            row.style.cssText = "font-size:10.5px; padding:2px 0; white-space:nowrap; transition:opacity 0.15s;";
+            row.innerHTML = '<span style="color:#2fd9ff;">●</span> <span style="color:#dcefff;">' + s.name +
+                '</span> <span style="color:#6fa0b8; font-family:JetBrains Mono,monospace;">' + s.tumor_class + '</span>';
+            legendEl.appendChild(row);
+            return row;
+        });
+
         function setPanel(i) {
             const s = SECTIONS[i];
             panelEls.index.textContent = 'REGION ' + (i + 1) + ' / ' + N;
@@ -589,6 +453,7 @@ def render_brain_story(height: int = 640) -> None:
             panelEls.fn.textContent = s.function;
             panelEls.cls.textContent = s.tumor_class;
             panelEls.note.textContent = s.tumor_note;
+            legendRows.forEach((row, j) => { row.style.opacity = j === i ? '1' : '0.45'; });
         }
         setPanel(0);
 
@@ -668,6 +533,7 @@ def render_brain_story(height: int = 640) -> None:
     })();
     </script>
     """.replace("__HEIGHT__", str(height)).replace("__SECTIONS__", sections_js)
+    html = html.replace("__BUILD_BRAIN_GROUP_FN__", BRAIN_GROUP_JS)
     components.html(html, height=height + 10)
 
 
@@ -732,31 +598,33 @@ dataset_pill = (
     else '<span class="basira-pill warn">⚠️ Dataset: missing</span>'
 )
 
-hero_col, brain_col = st.columns([3, 2])
-with hero_col:
-    st.markdown(
-        f"""
-        <div class="basira-hero" style="height:100%;">
-            <div class="basira-eyebrow">🧠 Basira AI — Brain MRI research prototype</div>
-            <h1>Looking for patterns a first glance misses.</h1>
-            <div class="basira-tag">
-                Basira (بصيرة) means insight. This prototype pairs a real MRI
-                feature-extraction pipeline with a traditional ML classifier —
-                built, trained and evaluated end-to-end.
-            </div>
-            <div class="basira-pills">
-                {dataset_pill}
-                {model_pill}
-                <span class="basira-pill warn">🔴 Future-risk model: not built</span>
-            </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-with brain_col:
-    render_brain_hero(height=300)
-
-st.markdown(f'<div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>', unsafe_allow_html=True)
+# ------------------------------------------------------- Landing: brain story
+# The scroll-driven brain is the app's front door, not a buried tab: land on
+# it, scroll through the regions, then use the tabs right below as the nav
+# to the rest of the app (pipeline, live demo, results, docs).
+st.markdown(
+    """
+    <div class="basira-eyebrow" style="margin-bottom:0.3rem;">🧠 Basira AI — Brain MRI research prototype</div>
+    <h1 style="font-size:1.9rem; margin:0 0 0.6rem 0; line-height:1.2;
+         background: linear-gradient(90deg, #EAFBFF, #2FD9FF 85%);
+         -webkit-background-clip: text; background-clip: text; color: transparent;">
+        Scroll into the brain to begin.
+    </h1>
+    """,
+    unsafe_allow_html=True,
+)
+render_brain_story(height=720)
+st.markdown(
+    f"""
+    <div class="basira-pills" style="margin:0.8rem 0;">
+        {dataset_pill}
+        {model_pill}
+        <span class="basira-pill warn">🔴 Future-risk model: not built</span>
+    </div>
+    <div class="basira-disclaimer">⚠️ {DISCLAIMER}</div>
+    """,
+    unsafe_allow_html=True,
+)
 
 with st.expander("🌊 EEG brainwave bands — general neuroscience background", expanded=False):
     st.caption(
@@ -774,8 +642,9 @@ with st.expander("🌊 EEG brainwave bands — general neuroscience background",
     )
     st.markdown(f'<div class="wave-strip">{wave_html}</div>', unsafe_allow_html=True)
 
-tab_overview, tab_explore, tab_try, tab_results, tab_docs = st.tabs(
-    ["🏠 Overview", "🧬 Explore the Brain", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
+st.caption("👇 Use the tabs below to navigate the rest of the app.")
+tab_overview, tab_try, tab_results, tab_docs = st.tabs(
+    ["🏠 Overview", "🔬 Try it", "📊 Results & evaluation", "📄 Documentation"]
 )
 
 # ---------------------------------------------------------------- Overview
@@ -839,25 +708,6 @@ with tab_overview:
     st.caption(
         "👉 **Try it** for a live prediction, or **Results & evaluation** "
         "for the full numbers."
-    )
-
-# ----------------------------------------------------------- Explore the brain
-with tab_explore:
-    st.subheader("Scroll through the brain, region by region")
-    st.caption(
-        "Scroll **inside the box below** (not the page) to glide between "
-        "regions. Each stop shows the real anatomical function and which "
-        "of this project's four trained classes "
-        f"({', '.join(BRAIN_TUMOR_CLASSES)}) is most associated with that "
-        "area — the same stylized, non-atlas mesh as the Overview hero, "
-        "not a real scan."
-    )
-    render_brain_story(height=640)
-    st.caption(
-        "Tumor-location notes above are general, well-established "
-        "neuro-oncology background (not specific to any patient or image "
-        "in this dataset) — meant to connect the anatomy to *why* the "
-        "classifier's four classes exist, not as a diagnostic atlas."
     )
 
 # -------------------------------------------------------------------- Try it
